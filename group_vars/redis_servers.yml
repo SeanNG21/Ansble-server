@@ -29,7 +29,7 @@ redis_appendonly: "yes"
 redis_appendfsync: everysec
 
 # Sentinel config
-redis_sentinel_master_name: busuu_master
+redis_sentinel_master_name: sean_master
 redis_sentinel_master_host: 10.10.5.11
 redis_sentinel_quorum: 2
 redis_sentinel_down_after_ms: 5000

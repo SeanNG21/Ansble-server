@@ -51,10 +51,10 @@
 
 - name: Create application service user
   ansible.builtin.user:
-    name: busuu
+    name: sean
     groups: []
     shell: /bin/false
     create_home: false
     system: true
     state: present
-    comment: "busuu Application User"
+    comment: "sean Application User"

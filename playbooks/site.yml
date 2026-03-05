@@ -1,6 +1,6 @@
 ---
 # ============================================================
-# busuu Infrastructure - Master Playbook
+# sean Infrastructure - Master Playbook
 # ============================================================
 # Usage:
 #   Full deploy:  ansible-playbook playbooks/site.yml

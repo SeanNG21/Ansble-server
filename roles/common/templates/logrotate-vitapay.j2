@@ -1,16 +1,16 @@
-# Managed by Ansible - Logrotate for busuu application logs
-/var/log/busuu/*.log {
+# Managed by Ansible - Logrotate for sean application logs
+/var/log/sean/*.log {
     daily
     rotate 30
     compress
     delaycompress
     missingok
     notifempty
-    create 0640 busuu busuu
+    create 0640 sean sean
     sharedscripts
     postrotate
-        if [ -f /var/run/busuu.pid ]; then
-            kill -USR1 $(cat /var/run/busuu.pid) 2>/dev/null || true
+        if [ -f /var/run/sean.pid ]; then
+            kill -USR1 $(cat /var/run/sean.pid) 2>/dev/null || true
         fi
     endscript
 }

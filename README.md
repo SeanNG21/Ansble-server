@@ -1,11 +1,11 @@
-# busuu Infrastructure Ansible
+# sean Infrastructure Ansible
 
-Ansible project để tự động hóa việc cấu hình và triển khai toàn bộ hạ tầng HCI busuu.
+Ansible project để tự động hóa việc cấu hình và triển khai toàn bộ hạ tầng HCI sean.
 
 ## Kiến trúc tổng quan
 
 ```
-busuu-infra-ansible/
+sean-infra-ansible/
 ├── inventories/
 │   ├── prod/hosts          # Inventory Production
 │   └── staging/hosts       # Inventory Staging
@@ -67,10 +67,10 @@ apt install ansible python3-pip
 pip3 install PyMySQL redis kazoo boto3
 
 # Tạo SSH key
-ssh-keygen -t rsa -b 4096 -f ~/.ssh/busuu_ansible_rsa
+ssh-keygen -t rsa -b 4096 -f ~/.ssh/sean_ansible_rsa
 
 # Copy key sang tất cả managed nodes
-ssh-copy-id -i ~/.ssh/busuu_ansible_rsa ansible@<host>
+ssh-copy-id -i ~/.ssh/sean_ansible_rsa ansible@<host>
 ```
 
 ### Managed Nodes
@@ -163,14 +163,14 @@ make vault-edit
 ### Kafka Cluster (3 nodes)
 - Version 3.6.1
 - Replication factor: 3, Min ISR: 2
-- Topics: busuu.transactions, notifications, audit, batch.jobs
+- Topics: sean.transactions, notifications, audit, batch.jobs
 - JMX monitoring enabled
 
 ### MariaDB Galera Cluster (3 nodes)
 - MariaDB 10.11 + Galera 4
 - SST via mariabackup
 - InnoDB performance tuning
-- Databases: busuu_core, busuu_portal, busuu_batch
+- Databases: sean_core, sean_portal, sean_batch
 
 ### Redis (1 Master + 2 Replica + 3 Sentinel)
 - Redis 7.2
@@ -212,4 +212,4 @@ curl -u admin:password http://10.10.5.21:8404/stats
 
 ## License
 
-Internal - busuu Infrastructure Team
+Internal - sean Infrastructure Team

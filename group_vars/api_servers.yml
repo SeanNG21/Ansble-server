@@ -7,14 +7,14 @@
 java_version: "17"
 java_heap_min: "512m"
 java_heap_max: "4g"
-java_opts: "-XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/log/busuu"
+java_opts: "-XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/log/sean"
 
 # Application settings
-app_user: busuu
-app_group: busuu
-app_dir: /opt/busuu
-app_log_dir: /var/log/busuu
-app_config_dir: /etc/busuu
+app_user: sean
+app_group: sean
+app_dir: /opt/sean
+app_log_dir: /var/log/sean
+app_config_dir: /etc/sean
 app_port: 8080
 app_management_port: 8081
 

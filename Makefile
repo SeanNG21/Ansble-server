@@ -1,5 +1,5 @@
 # ============================================================
-# busuu Infra Ansible - Makefile
+# sean Infra Ansible - Makefile
 # ============================================================
 .PHONY: help ping baseline zookeeper kafka mariadb redis haproxy api all check lint
 
@@ -8,7 +8,7 @@ EXTRA_ARGS ?=
 
 help:
 	@echo ""
-	@echo "  busuu Infrastructure Ansible - Available Commands"
+	@echo "  sean Infrastructure Ansible - Available Commands"
 	@echo "  ===================================================="
 	@echo "  make ping                  # Test connectivity to all hosts"
 	@echo "  make baseline              # Apply OS baseline to all servers"

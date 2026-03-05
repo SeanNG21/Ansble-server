@@ -1,5 +1,5 @@
 # ============================================================
-# busuu HCI Infrastructure - Staging Inventory
+# sean HCI Infrastructure - Staging Inventory
 # ============================================================
 
 [setup_servers]
@@ -45,29 +45,29 @@ redis2-stg      ansible_host=10.20.5.12
 [haproxy_servers]
 haproxy1-stg    ansible_host=10.20.5.21
 
-[busuu_app:children]
+[sean_app:children]
 portal_servers
 api_servers
 batch_servers
 
-[busuu_data:children]
+[sean_data:children]
 db_servers
 redis_servers
 haproxy_servers
 
-[busuu_middleware:children]
+[sean_middleware:children]
 zookeeper_servers
 kafka_servers
 
-[all_busuu:children]
+[all_sean:children]
 setup_servers
-busuu_app
-busuu_data
-busuu_middleware
+sean_app
+sean_data
+sean_middleware
 
 [all:vars]
 ansible_user=ansible
-ansible_ssh_private_key_file=~/.ssh/busuu_ansible_rsa
+ansible_ssh_private_key_file=~/.ssh/sean_ansible_rsa
 ansible_python_interpreter=/usr/bin/python3
 timezone=Asia/Ho_Chi_Minh
 environment=staging

@@ -11,7 +11,7 @@ mariadb_log_dir: /var/log/mysql
 mariadb_pid_file: /run/mysqld/mysqld.pid
 
 # Galera settings
-galera_cluster_name: busuu_galera_cluster
+galera_cluster_name: sean_galera_cluster
 galera_cluster_nodes:
   - 10.10.3.11
   - 10.10.3.12
@@ -25,25 +25,25 @@ mariadb_root_password: "{{ vault_mariadb_root_password }}"
 
 # Application databases
 mariadb_databases:
-  - name: busuu_core
+  - name: sean_core
     collation: utf8mb4_unicode_ci
     encoding: utf8mb4
-  - name: busuu_portal
+  - name: sean_portal
     collation: utf8mb4_unicode_ci
     encoding: utf8mb4
-  - name: busuu_batch
+  - name: sean_batch
     collation: utf8mb4_unicode_ci
     encoding: utf8mb4
 
 mariadb_users:
-  - name: busuu_app
+  - name: sean_app
     host: "10.10.%"
     password: "{{ vault_mariadb_app_password }}"
-    priv: "busuu_core.*:ALL/busuu_portal.*:ALL/busuu_batch.*:ALL"
-  - name: busuu_readonly
+    priv: "sean_core.*:ALL/sean_portal.*:ALL/sean_batch.*:ALL"
+  - name: sean_readonly
     host: "10.10.%"
     password: "{{ vault_mariadb_readonly_password }}"
-    priv: "busuu_core.*:SELECT/busuu_portal.*:SELECT/busuu_batch.*:SELECT"
+    priv: "sean_core.*:SELECT/sean_portal.*:SELECT/sean_batch.*:SELECT"
   - name: sstuser
     host: "localhost"
     password: "{{ vault_galera_sst_password }}"

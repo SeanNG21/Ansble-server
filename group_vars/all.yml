@@ -5,7 +5,7 @@
 
 # Environment
 env: prod
-project: busuu
+project: sean
 
 # Timezone & NTP
 timezone: Asia/Ho_Chi_Minh
@@ -144,7 +144,7 @@ admin_users:
     groups: sudo
     shell: /bin/bash
     ssh_keys:
-      - "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC... ansible@busuu"
+      - "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC... ansible@sean"
 
 # Logrotate global
 logrotate_global:

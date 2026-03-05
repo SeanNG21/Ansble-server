@@ -1,5 +1,5 @@
 # ============================================================
-# busuu HCI Infrastructure - Production Inventory
+# sean HCI Infrastructure - Production Inventory
 # ============================================================
 
 # ── Setup / Management Servers ──────────────────────────────
@@ -63,30 +63,30 @@ haproxy1    ansible_host=10.10.5.21
 haproxy2    ansible_host=10.10.5.22
 
 # ── Group Aggregation ────────────────────────────────────────
-[busuu_app:children]
+[sean_app:children]
 portal_servers
 api_servers
 batch_servers
 
-[busuu_data:children]
+[sean_data:children]
 db_servers
 redis_servers
 haproxy_servers
 
-[busuu_middleware:children]
+[sean_middleware:children]
 zookeeper_servers
 kafka_servers
 
-[all_busuu:children]
+[all_sean:children]
 setup_servers
-busuu_app
-busuu_data
-busuu_middleware
+sean_app
+sean_data
+sean_middleware
 
 # ── Global Variables ──────────────────────────────────────────
 [all:vars]
 ansible_user=ansible
-ansible_ssh_private_key_file=~/.ssh/busuu_ansible_rsa
+ansible_ssh_private_key_file=~/.ssh/sean_ansible_rsa
 ansible_python_interpreter=/usr/bin/python3
 timezone=Asia/Ho_Chi_Minh
 ntp_servers=["time1.google.com", "time2.google.com"]

@@ -37,21 +37,21 @@
         group: "{{ app_group }}"
         mode: "0755"
       loop:
-        - /opt/busuu-portal
-        - /var/log/busuu-portal
-        - /etc/busuu-portal
+        - /opt/sean-portal
+        - /var/log/sean-portal
+        - /etc/sean-portal
 
     - name: Configure Nginx for portal
       ansible.builtin.template:
         src: "{{ playbook_dir }}/../roles/api_env/templates/nginx-portal.conf.j2"
-        dest: /etc/nginx/sites-available/busuu-portal
+        dest: /etc/nginx/sites-available/sean-portal
         mode: "0644"
       notify: Reload Nginx
 
     - name: Enable Nginx portal site
       ansible.builtin.file:
-        src: /etc/nginx/sites-available/busuu-portal
-        dest: /etc/nginx/sites-enabled/busuu-portal
+        src: /etc/nginx/sites-available/sean-portal
+        dest: /etc/nginx/sites-enabled/sean-portal
         state: link
       notify: Reload Nginx
 

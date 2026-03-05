@@ -42,19 +42,19 @@ kafka_offsets_topic_replication_factor: 3
 
 # Topics to create after cluster is up
 kafka_topics:
-  - name: busuu.transactions
+  - name: sean.transactions
     partitions: 6
     replication_factor: 3
     retention_ms: 604800000
-  - name: busuu.notifications
+  - name: sean.notifications
     partitions: 3
     replication_factor: 3
     retention_ms: 86400000
-  - name: busuu.audit
+  - name: sean.audit
     partitions: 3
     replication_factor: 3
     retention_ms: 2592000000
-  - name: busuu.batch.jobs
+  - name: sean.batch.jobs
     partitions: 3
     replication_factor: 3
     retention_ms: 259200000
