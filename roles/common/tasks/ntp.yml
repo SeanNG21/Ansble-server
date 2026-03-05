@@ -1,0 +1,31 @@
+---
+# ============================================================
+# NTP / Chrony Configuration
+# ============================================================
+
+- name: Install Chrony
+  ansible.builtin.apt:
+    name: chrony
+    state: present
+
+- name: Configure Chrony
+  ansible.builtin.template:
+    src: chrony.conf.j2
+    dest: /etc/chrony/chrony.conf
+    mode: "0644"
+  notify: Restart Chrony
+
+- name: Start and enable Chrony
+  ansible.builtin.service:
+    name: chronyd
+    state: started
+    enabled: true
+
+- name: Set system timezone
+  community.general.timezone:
+    name: "{{ timezone }}"
+
+- name: Force time sync
+  ansible.builtin.command: chronyc makestep
+  changed_when: false
+  ignore_errors: true

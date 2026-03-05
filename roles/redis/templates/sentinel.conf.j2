@@ -1,0 +1,30 @@
+# Managed by Ansible - roles/redis/templates/sentinel.conf.j2
+# Redis Sentinel Configuration for busuu
+
+port {{ redis_sentinel_port }}
+bind {{ ansible_default_ipv4.address }} 127.0.0.1
+daemonize no
+supervised systemd
+logfile {{ redis_log_dir }}/redis-sentinel.log
+loglevel notice
+
+# Working directory
+dir /tmp
+
+# Monitor master
+sentinel monitor {{ redis_sentinel_master_name }} {{ redis_sentinel_master_host }} {{ redis_port }} {{ redis_sentinel_quorum }}
+
+# Authentication
+sentinel auth-pass {{ redis_sentinel_master_name }} {{ redis_requirepass }}
+
+# Timing
+sentinel down-after-milliseconds {{ redis_sentinel_master_name }} {{ redis_sentinel_down_after_ms }}
+sentinel failover-timeout {{ redis_sentinel_master_name }} {{ redis_sentinel_failover_timeout }}
+sentinel parallel-syncs {{ redis_sentinel_master_name }} {{ redis_sentinel_parallel_syncs }}
+
+# Announce address (important for correct IP reporting)
+sentinel announce-ip {{ ansible_default_ipv4.address }}
+sentinel announce-port {{ redis_sentinel_port }}
+
+# Notifications (optional)
+# sentinel notification-script mymaster /var/redis/notify.sh

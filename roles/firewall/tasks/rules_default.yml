@@ -1,0 +1,21 @@
+---
+# ============================================================
+# Default Firewall Rules - Applied when no role-specific rules
+# ============================================================
+
+- name: Allow monitoring port (if configured)
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "9100"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "Allow node exporter"
+
+- name: Log dropped packets
+  ansible.builtin.iptables:
+    chain: INPUT
+    limit: "5/min"
+    jump: LOG
+    log_prefix: "[IPTABLES DROP] "
+    log_level: "7"

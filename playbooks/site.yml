@@ -1,0 +1,45 @@
+---
+# ============================================================
+# busuu Infrastructure - Master Playbook
+# ============================================================
+# Usage:
+#   Full deploy:  ansible-playbook playbooks/site.yml
+#   Tag-based:    ansible-playbook playbooks/site.yml --tags kafka
+#   Limit host:   ansible-playbook playbooks/site.yml --limit db_servers
+# ============================================================
+
+- name: "Import OS Baseline"
+  import_playbook: os-baseline.yml
+  tags: [baseline, common]
+
+- name: "Import Setup Servers"
+  import_playbook: setup-servers.yml
+  tags: [setup]
+
+- name: "Import Zookeeper Cluster"
+  import_playbook: zookeeper.yml
+  tags: [zookeeper, middleware]
+
+- name: "Import Kafka Cluster"
+  import_playbook: kafka.yml
+  tags: [kafka, middleware]
+
+- name: "Import MariaDB Galera Cluster"
+  import_playbook: mariadb.yml
+  tags: [mariadb, database]
+
+- name: "Import Redis Cluster"
+  import_playbook: redis.yml
+  tags: [redis, database]
+
+- name: "Import HAProxy"
+  import_playbook: haproxy.yml
+  tags: [haproxy, loadbalancer]
+
+- name: "Import API Environment"
+  import_playbook: api-env.yml
+  tags: [api, application]
+
+- name: "Import Portal Environment"
+  import_playbook: portal-env.yml
+  tags: [portal, application]

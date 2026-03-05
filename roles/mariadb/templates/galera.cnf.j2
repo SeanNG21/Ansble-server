@@ -1,0 +1,39 @@
+# Managed by Ansible - roles/mariadb/templates/galera.cnf.j2
+# Galera Cluster Configuration for busuu
+
+[galera]
+# Galera Provider
+wsrep_on                   = ON
+wsrep_provider             = /usr/lib/galera/libgalera_smm.so
+wsrep_provider_options     = "gcache.size=512M; gcs.fc_limit=128"
+
+# Cluster settings
+wsrep_cluster_name         = {{ galera_cluster_name }}
+wsrep_cluster_address      = gcomm://{{ galera_cluster_nodes | join(',') }}
+wsrep_node_address         = {{ ansible_default_ipv4.address }}
+wsrep_node_name            = {{ galera_node_name }}
+
+# SST (State Snapshot Transfer)
+wsrep_sst_method           = {{ galera_sst_method }}
+wsrep_sst_auth             = {{ galera_sst_user }}:{{ galera_sst_password }}
+
+# Replication
+wsrep_slave_threads        = 4
+wsrep_log_conflicts        = ON
+
+# InnoDB settings (required for Galera)
+innodb_autoinc_lock_mode   = 2
+innodb_doublewrite         = 1
+
+# Application performance
+wsrep_retry_autocommit     = 3
+wsrep_auto_increment_control = ON
+wsrep_drupal_282555_workaround = OFF
+wsrep_causal_reads         = OFF
+wsrep_sync_wait            = 0
+
+[mysqld]
+# Required for Galera
+binlog_format              = ROW
+default_storage_engine     = InnoDB
+innodb_autoinc_lock_mode   = 2

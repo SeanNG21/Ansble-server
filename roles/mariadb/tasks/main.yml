@@ -1,0 +1,128 @@
+---
+# ============================================================
+# MariaDB Galera Cluster Role
+# ============================================================
+
+- name: Add MariaDB APT repository key
+  ansible.builtin.apt_key:
+    url: "https://mariadb.org/mariadb_release_signing_key.pgp"
+    keyring: /usr/share/keyrings/mariadb.gpg
+    state: present
+
+- name: Add MariaDB APT repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/mariadb.gpg] https://downloads.mariadb.com/MariaDB/mariadb-{{ mariadb_version }}/repo/ubuntu focal main"
+    filename: mariadb
+    state: present
+
+- name: Install MariaDB and Galera packages
+  ansible.builtin.apt:
+    name:
+      - "mariadb-server={{ mariadb_version }}.*"
+      - mariadb-client
+      - galera-4
+      - mariadb-backup
+      - python3-pymysql
+      - socat
+      - rsync
+    state: present
+    update_cache: true
+
+- name: Create MariaDB directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: mysql
+    group: mysql
+    mode: "0750"
+  loop:
+    - "{{ mariadb_datadir }}"
+    - "{{ mariadb_log_dir }}"
+
+- name: Configure MariaDB server.cnf
+  ansible.builtin.template:
+    src: server.cnf.j2
+    dest: /etc/mysql/mariadb.conf.d/99-busuu.cnf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart MariaDB
+
+- name: Configure Galera cluster settings
+  ansible.builtin.template:
+    src: galera.cnf.j2
+    dest: /etc/mysql/mariadb.conf.d/60-galera.cnf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart MariaDB
+
+- name: Stop MariaDB for initial cluster setup
+  ansible.builtin.service:
+    name: mariadb
+    state: stopped
+  when: not galera_bootstrap | bool
+
+- name: Enable MariaDB service
+  ansible.builtin.service:
+    name: mariadb
+    enabled: true
+
+- name: Secure MariaDB installation (set root password)
+  community.mysql.mysql_user:
+    name: root
+    host_all: true
+    password: "{{ vault_mariadb_root_password }}"
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+    state: present
+  when: galera_bootstrap | bool
+  no_log: true
+  ignore_errors: true
+
+- name: Remove anonymous users
+  community.mysql.mysql_user:
+    name: ""
+    host_all: true
+    state: absent
+    login_user: root
+    login_password: "{{ vault_mariadb_root_password }}"
+  when: galera_bootstrap | bool
+  no_log: true
+
+- name: Remove test database
+  community.mysql.mysql_db:
+    name: test
+    state: absent
+    login_user: root
+    login_password: "{{ vault_mariadb_root_password }}"
+  when: galera_bootstrap | bool
+  no_log: true
+
+- name: Configure MySQL credentials file for root
+  ansible.builtin.template:
+    src: my.cnf.j2
+    dest: /root/.my.cnf
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Open MariaDB and Galera firewall ports
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "{{ item.port }}"
+    source: "{{ item.src | default('10.10.0.0/16') }}"
+    jump: ACCEPT
+    comment: "MariaDB/Galera {{ item.desc }}"
+  loop:
+    - { port: "3306", desc: "MySQL", src: "10.10.0.0/16" }
+    - { port: "4444", desc: "Galera SST", src: "10.10.3.0/24" }
+    - { port: "4567", desc: "Galera replication", src: "10.10.3.0/24" }
+    - { port: "4568", desc: "Galera IST", src: "10.10.3.0/24" }
+  notify: Save iptables
+
+- name: Configure logrotate for MariaDB
+  ansible.builtin.template:
+    src: mariadb-logrotate.j2
+    dest: /etc/logrotate.d/mariadb
+    mode: "0644"

@@ -1,0 +1,10 @@
+---
+- name: Restart ClamAV
+  ansible.builtin.service:
+    name: clamav-daemon
+    state: restarted
+
+- name: Restart Freshclam
+  ansible.builtin.service:
+    name: clamav-freshclam
+    state: restarted

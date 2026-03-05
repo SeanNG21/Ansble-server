@@ -1,0 +1,52 @@
+---
+# ============================================================
+# Fail2Ban Role
+# ============================================================
+
+- name: Install fail2ban
+  ansible.builtin.apt:
+    name:
+      - fail2ban
+      - python3-pyinotify
+    state: present
+
+- name: Configure fail2ban jail.local
+  ansible.builtin.template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Fail2ban
+
+- name: Configure fail2ban filter for sshd
+  ansible.builtin.template:
+    src: sshd-filter.conf.j2
+    dest: /etc/fail2ban/filter.d/sshd.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Fail2ban
+
+- name: Configure fail2ban for nginx (if nginx installed)
+  ansible.builtin.template:
+    src: nginx-filter.conf.j2
+    dest: /etc/fail2ban/filter.d/nginx-http-auth.conf
+    mode: "0644"
+  when: "'api_servers' in group_names or 'portal_servers' in group_names"
+  notify: Restart Fail2ban
+
+- name: Start and enable fail2ban
+  ansible.builtin.service:
+    name: fail2ban
+    state: started
+    enabled: true
+
+- name: Verify fail2ban is running
+  ansible.builtin.command: fail2ban-client status
+  register: f2b_status
+  changed_when: false
+
+- name: Show fail2ban status
+  ansible.builtin.debug:
+    msg: "{{ f2b_status.stdout_lines }}"

@@ -1,0 +1,62 @@
+---
+# ============================================================
+# HAProxy Role - Load Balancer for Redis
+# ============================================================
+
+- name: Install HAProxy
+  ansible.builtin.apt:
+    name:
+      - haproxy
+      - hatop
+    state: present
+    update_cache: true
+
+- name: Install socat (for HAProxy socket)
+  ansible.builtin.apt:
+    name: socat
+    state: present
+
+- name: Backup original HAProxy config
+  ansible.builtin.copy:
+    src: /etc/haproxy/haproxy.cfg
+    dest: /etc/haproxy/haproxy.cfg.bak
+    remote_src: true
+    force: false
+
+- name: Configure HAProxy
+  ansible.builtin.template:
+    src: haproxy.cfg.j2
+    dest: /etc/haproxy/haproxy.cfg
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "haproxy -c -f %s"
+  notify: Restart HAProxy
+
+- name: Enable HAProxy service
+  ansible.builtin.service:
+    name: haproxy
+    state: started
+    enabled: true
+
+- name: Open HAProxy firewall ports
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "{{ item.port }}"
+    source: "{{ item.src | default('10.10.0.0/16') }}"
+    jump: ACCEPT
+    comment: "HAProxy {{ item.desc }}"
+  loop:
+    - { port: "{{ haproxy_redis_frontend_port }}", desc: "Redis frontend" }
+    - { port: "{{ haproxy_redis_stats_port }}", desc: "Stats" }
+  notify: Save iptables
+
+- name: Verify HAProxy config
+  ansible.builtin.command: haproxy -c -f /etc/haproxy/haproxy.cfg
+  register: haproxy_check
+  changed_when: false
+
+- name: Print HAProxy config check
+  ansible.builtin.debug:
+    msg: "{{ haproxy_check.stdout }}"

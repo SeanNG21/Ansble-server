@@ -1,0 +1,39 @@
+#!/bin/bash
+# Managed by Ansible - roles/common/templates/busuu-profile.sh.j2
+# Global profile for all busuu servers
+
+# Environment
+export PROJECT="{{ project }}"
+export ENVIRONMENT="{{ env }}"
+export HOSTNAME="{{ inventory_hostname }}"
+export TZ="{{ timezone }}"
+export LANG=en_US.UTF-8
+export LC_ALL=en_US.UTF-8
+
+# Java settings (if installed)
+if [ -d /usr/lib/jvm/java-17-openjdk-amd64 ]; then
+  export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+  export PATH=$JAVA_HOME/bin:$PATH
+fi
+
+# Useful functions
+function server_info() {
+  echo "=== busuu Server Info ==="
+  echo "Hostname   : $(hostname)"
+  echo "IP         : $(hostname -I | awk '{print $1}')"
+  echo "Project    : $PROJECT"
+  echo "Environment: $ENVIRONMENT"
+  echo "Uptime     : $(uptime -p)"
+  echo "Load       : $(cat /proc/loadavg)"
+  echo "Memory     : $(free -h | grep Mem | awk '{print $3"/"$2}')"
+  echo "Disk       : $(df -h / | awk 'NR==2{print $3"/"$2" ("$5" used)"}')"
+}
+
+# Prompt with hostname and env
+export PS1='\[\033[01;31m\][$ENVIRONMENT]\[\033[00m\] \[\033[01;32m\]\u@\h\[\033[00m\]:\[\033[01;34m\]\w\[\033[00m\]\$ '
+
+# History
+export HISTSIZE=10000
+export HISTFILESIZE=20000
+export HISTTIMEFORMAT="%F %T "
+export HISTCONTROL=ignoredups:erasedups

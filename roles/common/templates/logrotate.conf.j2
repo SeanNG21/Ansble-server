@@ -1,0 +1,24 @@
+# Managed by Ansible - roles/common/templates/logrotate.conf.j2
+# Global logrotate configuration
+
+# Rotate {{ logrotate_global.rotate }} days
+rotate {{ logrotate_global.rotate }}
+
+# Frequency
+{{ logrotate_global.frequency }}
+
+{% if logrotate_global.compress %}
+compress
+{% endif %}
+{% if logrotate_global.delaycompress %}
+delaycompress
+{% endif %}
+{% if logrotate_global.missingok %}
+missingok
+{% endif %}
+{% if logrotate_global.notifempty %}
+notifempty
+{% endif %}
+
+# Include additional configurations
+include /etc/logrotate.d

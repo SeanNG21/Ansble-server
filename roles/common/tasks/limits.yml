@@ -1,0 +1,36 @@
+---
+# ============================================================
+# System Limits
+# ============================================================
+
+- name: Configure system limits
+  community.general.pam_limits:
+    domain: "{{ item.domain }}"
+    limit_type: "{{ item.limit_type }}"
+    limit_item: "{{ item.limit_item }}"
+    value: "{{ item.value }}"
+  loop: "{{ limits_settings }}"
+
+- name: Configure systemd DefaultLimitNOFILE
+  ansible.builtin.lineinfile:
+    path: /etc/systemd/system.conf
+    regexp: "^#?DefaultLimitNOFILE="
+    line: "DefaultLimitNOFILE=1048576"
+    state: present
+  notify: Reload Systemd
+
+- name: Configure systemd DefaultLimitNPROC
+  ansible.builtin.lineinfile:
+    path: /etc/systemd/system.conf
+    regexp: "^#?DefaultLimitNPROC="
+    line: "DefaultLimitNPROC=65535"
+    state: present
+  notify: Reload Systemd
+
+- name: Configure systemd user limits
+  ansible.builtin.lineinfile:
+    path: /etc/systemd/user.conf
+    regexp: "^#?DefaultLimitNOFILE="
+    line: "DefaultLimitNOFILE=1048576"
+    state: present
+  notify: Reload Systemd

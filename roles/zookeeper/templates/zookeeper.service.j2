@@ -1,0 +1,25 @@
+# Managed by Ansible - roles/zookeeper/templates/zookeeper.service.j2
+[Unit]
+Description=Apache Zookeeper
+Documentation=http://zookeeper.apache.org
+Requires=network.target remote-fs.target
+After=network.target remote-fs.target
+
+[Service]
+Type=forking
+User={{ zookeeper_user }}
+Group={{ zookeeper_group }}
+Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+Environment=ZOO_LOG_DIR={{ zookeeper_log_dir }}
+Environment=ZOOCFGDIR={{ zookeeper_install_dir }}/conf
+Environment=ZOOCFG=zoo.cfg
+ExecStart={{ zookeeper_install_dir }}/bin/zkServer.sh start
+ExecStop={{ zookeeper_install_dir }}/bin/zkServer.sh stop
+ExecReload={{ zookeeper_install_dir }}/bin/zkServer.sh restart
+WorkingDirectory={{ zookeeper_install_dir }}
+Restart=on-failure
+RestartSec=10
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target

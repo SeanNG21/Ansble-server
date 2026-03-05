@@ -1,0 +1,47 @@
+---
+# ============================================================
+# API Servers - Group Variables
+# ============================================================
+
+# Java settings
+java_version: "17"
+java_heap_min: "512m"
+java_heap_max: "4g"
+java_opts: "-XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/log/busuu"
+
+# Application settings
+app_user: busuu
+app_group: busuu
+app_dir: /opt/busuu
+app_log_dir: /var/log/busuu
+app_config_dir: /etc/busuu
+app_port: 8080
+app_management_port: 8081
+
+# Nginx settings (reverse proxy)
+nginx_worker_processes: auto
+nginx_worker_connections: 65535
+nginx_client_max_body_size: "50m"
+nginx_proxy_read_timeout: 120
+nginx_proxy_connect_timeout: 30
+
+# API server packages
+api_packages:
+  - openjdk-17-jdk
+  - nginx
+  - supervisor
+  - python3-pip
+  - build-essential
+
+# Firewall ports for API
+api_allowed_ports:
+  - port: 80
+    proto: tcp
+  - port: 443
+    proto: tcp
+  - port: 8080
+    proto: tcp
+    src: 10.10.0.0/16
+  - port: 8081
+    proto: tcp
+    src: 10.10.0.0/16

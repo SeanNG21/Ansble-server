@@ -1,0 +1,26 @@
+# Managed by Ansible - roles/zookeeper/templates/zoo.cfg.j2
+# Zookeeper Configuration for busuu Cluster
+
+tickTime={{ zookeeper_tick_time }}
+initLimit={{ zookeeper_init_limit }}
+syncLimit={{ zookeeper_sync_limit }}
+dataDir={{ zookeeper_data_dir }}
+dataLogDir={{ zookeeper_log_dir }}
+clientPort={{ zookeeper_client_port }}
+maxClientCnxns={{ zookeeper_max_client_connections }}
+
+# Admin server
+admin.enableServer=true
+admin.serverPort=8080
+
+# Snapshots
+autopurge.snapRetainCount=3
+autopurge.purgeInterval=1
+
+# Four letter commands
+4lw.commands.whitelist=mntr,conf,ruok,stat,srvr,isro
+
+# Cluster members
+{% for server in zookeeper_servers %}
+server.{{ server.id }}={{ server.host }}:{{ zookeeper_leader_port }}:{{ zookeeper_election_port }}
+{% endfor %}

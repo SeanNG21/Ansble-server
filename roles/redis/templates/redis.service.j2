@@ -1,0 +1,26 @@
+# Managed by Ansible - roles/redis/templates/redis.service.j2
+[Unit]
+Description=Advanced key-value store (Redis)
+After=network.target
+Documentation=http://redis.io/documentation
+
+[Service]
+Type=notify
+User={{ redis_user }}
+Group={{ redis_group }}
+ExecStart=/usr/bin/redis-server {{ redis_config_dir }}/redis.conf --supervised systemd
+ExecStop=/usr/bin/redis-cli -a {{ redis_requirepass }} shutdown
+Restart=always
+RestartSec=10
+
+TimeoutStartSec=0
+TimeoutStopSec=30
+
+LimitNOFILE=1048576
+LimitNPROC=65535
+
+# Disable OOM kill
+OOMScoreAdjust=-900
+
+[Install]
+WantedBy=multi-user.target

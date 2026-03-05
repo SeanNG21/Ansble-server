@@ -1,0 +1,62 @@
+---
+# ============================================================
+# Package Management
+# ============================================================
+
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Upgrade all packages to latest
+  ansible.builtin.apt:
+    upgrade: dist
+    autoremove: true
+    autoclean: true
+  register: apt_upgrade
+  retries: 3
+  delay: 10
+
+- name: Install common required packages
+  ansible.builtin.apt:
+    name: "{{ common_packages }}"
+    state: present
+    update_cache: false
+  register: pkg_install
+  retries: 3
+  delay: 10
+
+- name: Remove unnecessary packages
+  ansible.builtin.apt:
+    name:
+      - telnetd
+      - rsh-server
+      - rsh-redone-server
+      - nis
+      - tftp
+      - atftpd
+      - xinetd
+    state: absent
+    autoremove: true
+
+- name: Enable automatic security updates
+  ansible.builtin.apt:
+    name:
+      - unattended-upgrades
+      - apt-listchanges
+    state: present
+
+- name: Configure unattended upgrades
+  ansible.builtin.template:
+    src: unattended-upgrades.j2
+    dest: /etc/apt/apt.conf.d/50unattended-upgrades
+    mode: "0644"
+
+- name: Enable unattended upgrades
+  ansible.builtin.copy:
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      APT::Periodic::AutocleanInterval "7";
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    mode: "0644"

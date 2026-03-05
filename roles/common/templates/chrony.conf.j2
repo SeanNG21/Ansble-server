@@ -1,0 +1,15 @@
+# Managed by Ansible - roles/common/templates/chrony.conf.j2
+# Chrony NTP Configuration for busuu
+
+{% for server in ntp_servers %}
+pool {{ server }} iburst
+{% endfor %}
+
+# Local network fallback
+driftfile /var/lib/chrony/drift
+makestep 1.0 3
+rtcsync
+logdir /var/log/chrony
+log measurements statistics tracking
+maxupdateskew 100.0
+leapsectz right/UTC

@@ -1,0 +1,8 @@
+# Managed by Ansible - /root/.my.cnf
+# MySQL/MariaDB client credentials for root user
+
+[client]
+user=root
+password={{ vault_mariadb_root_password }}
+host=localhost
+socket=/var/run/mysqld/mysqld.sock

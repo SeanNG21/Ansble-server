@@ -1,0 +1,14 @@
+#!/bin/bash
+# Managed by Ansible - roles/kafka/templates/kafka-env.sh.j2
+# Kafka JVM Environment
+
+export KAFKA_HEAP_OPTS="-Xmx{{ kafka_heap_size }} -Xms{{ kafka_heap_size }}"
+export KAFKA_JVM_PERFORMANCE_OPTS="-server \
+  -XX:+UseG1GC \
+  -XX:MaxGCPauseMillis=20 \
+  -XX:InitiatingHeapOccupancyPercent=35 \
+  -XX:+ExplicitGCInvokesConcurrent \
+  -Djava.awt.headless=true \
+  -XX:+HeapDumpOnOutOfMemoryError \
+  -XX:HeapDumpPath={{ kafka_log_dir }}"
+export LOG_DIR={{ kafka_log_dir }}

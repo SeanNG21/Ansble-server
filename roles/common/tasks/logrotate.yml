@@ -1,0 +1,35 @@
+---
+# ============================================================
+# Logrotate Configuration
+# ============================================================
+
+- name: Install logrotate
+  ansible.builtin.apt:
+    name: logrotate
+    state: present
+
+- name: Configure global logrotate settings
+  ansible.builtin.template:
+    src: logrotate.conf.j2
+    dest: /etc/logrotate.conf
+    mode: "0644"
+
+- name: Configure logrotate for syslog
+  ansible.builtin.template:
+    src: logrotate-rsyslog.j2
+    dest: /etc/logrotate.d/rsyslog
+    mode: "0644"
+
+- name: Configure logrotate for busuu apps
+  ansible.builtin.template:
+    src: logrotate-busuu.j2
+    dest: /etc/logrotate.d/busuu
+    mode: "0644"
+
+- name: Ensure logrotate runs daily via cron
+  ansible.builtin.cron:
+    name: logrotate
+    special_time: daily
+    job: /usr/sbin/logrotate /etc/logrotate.conf
+    user: root
+    state: present

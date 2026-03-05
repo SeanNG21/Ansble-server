@@ -1,0 +1,64 @@
+# Managed by Ansible - roles/fail2ban/templates/jail.local.j2
+[DEFAULT]
+# Ban host for 1 hour
+bantime  = 3600
+# Find time window: 10 minutes
+findtime = 600
+# Max retries before ban
+maxretry = 5
+# Ban action
+banaction = iptables-multiport
+banaction_allports = iptables-allports
+
+# Email notifications (configure as needed)
+# destemail = ops@busuu.vn
+# sendername = Fail2Ban - {{ inventory_hostname }}
+# action = %(action_mwl)s
+
+# Ignore internal networks
+ignoreip = 127.0.0.1/8 ::1 10.10.0.0/16 10.20.0.0/16
+
+[sshd]
+enabled   = true
+port      = {{ ssh_port }}
+filter    = sshd
+logpath   = /var/log/auth.log
+maxretry  = 3
+bantime   = 7200
+
+[sshd-ddos]
+enabled   = true
+port      = {{ ssh_port }}
+filter    = sshd-ddos
+logpath   = /var/log/auth.log
+maxretry  = 10
+findtime  = 60
+bantime   = 3600
+
+{% if 'api_servers' in group_names or 'portal_servers' in group_names %}
+[nginx-http-auth]
+enabled  = true
+port     = http,https
+filter   = nginx-http-auth
+logpath  = /var/log/nginx/error.log
+maxretry = 10
+bantime  = 1800
+
+[nginx-noscript]
+enabled  = true
+port     = http,https
+filter   = nginx-noscript
+logpath  = /var/log/nginx/access.log
+maxretry = 6
+bantime  = 1800
+{% endif %}
+
+{% if 'db_servers' in group_names %}
+[mysqld-auth]
+enabled  = true
+port     = {{ mariadb_port | default(3306) }}
+filter   = mysqld-auth
+logpath  = /var/log/mysql/error.log
+maxretry = 5
+bantime  = 3600
+{% endif %}

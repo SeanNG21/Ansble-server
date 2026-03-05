@@ -1,0 +1,74 @@
+---
+# ============================================================
+# Portal Environment Setup Playbook
+# ============================================================
+
+- name: "Prepare Portal Server Environment"
+  hosts: portal_servers
+  become: true
+  gather_facts: true
+  vars_files:
+    - "{{ playbook_dir }}/../group_vars/vault.yml"
+
+  tasks:
+    - name: Install Node.js (LTS)
+      ansible.builtin.shell: |
+        curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+        apt-get install -y nodejs
+      args:
+        creates: /usr/bin/node
+
+    - name: Install Nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Install PM2 (Node process manager)
+      community.general.npm:
+        name: pm2
+        global: true
+        state: present
+
+    - name: Create portal application directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_group }}"
+        mode: "0755"
+      loop:
+        - /opt/busuu-portal
+        - /var/log/busuu-portal
+        - /etc/busuu-portal
+
+    - name: Configure Nginx for portal
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../roles/api_env/templates/nginx-portal.conf.j2"
+        dest: /etc/nginx/sites-available/busuu-portal
+        mode: "0644"
+      notify: Reload Nginx
+
+    - name: Enable Nginx portal site
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/busuu-portal
+        dest: /etc/nginx/sites-enabled/busuu-portal
+        state: link
+      notify: Reload Nginx
+
+    - name: Remove default Nginx site
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Reload Nginx
+
+    - name: Start and enable Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Reload Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded

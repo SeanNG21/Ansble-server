@@ -1,0 +1,55 @@
+---
+# ============================================================
+# OS Baseline Playbook - Applied to ALL servers
+# ============================================================
+
+- name: "OS Baseline - All Servers"
+  hosts: all_busuu
+  become: true
+  gather_facts: true
+  vars_files:
+    - "{{ playbook_dir }}/../group_vars/vault.yml"
+
+  pre_tasks:
+    - name: Verify Ubuntu 20.04
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == "Ubuntu"
+          - ansible_distribution_version == "20.04"
+        fail_msg: "This playbook requires Ubuntu 20.04. Found: {{ ansible_distribution }} {{ ansible_distribution_version }}"
+
+    - name: Wait for apt lock
+      ansible.builtin.shell: |
+        while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do
+          echo "Waiting for apt lock..."
+          sleep 5
+        done
+      changed_when: false
+
+  roles:
+    - role: common
+      tags: [common, packages, sysctl, limits, ssh]
+
+    - role: firewall
+      tags: [firewall, iptables]
+
+    - role: fail2ban
+      tags: [fail2ban, security]
+
+    - role: clamav
+      tags: [clamav, antivirus]
+
+  post_tasks:
+    - name: Ensure all services are started
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop:
+        - chrony
+        - fail2ban
+        - clamav-freshclam
+
+    - name: Print baseline completion message
+      ansible.builtin.debug:
+        msg: "✅ OS Baseline complete on {{ inventory_hostname }} ({{ ansible_default_ipv4.address }})"

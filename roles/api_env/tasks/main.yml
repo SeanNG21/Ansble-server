@@ -1,0 +1,132 @@
+---
+# ============================================================
+# API Environment Role
+# ============================================================
+
+- name: Install Java 17
+  ansible.builtin.apt:
+    name:
+      - openjdk-17-jdk
+      - openjdk-17-jre
+    state: present
+    update_cache: true
+
+- name: Set JAVA_HOME system-wide
+  ansible.builtin.copy:
+    content: |
+      JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+      PATH=$JAVA_HOME/bin:$PATH
+    dest: /etc/profile.d/java.sh
+    mode: "0644"
+
+- name: Install Nginx
+  ansible.builtin.apt:
+    name:
+      - nginx
+      - nginx-extras
+    state: present
+
+- name: Install other API packages
+  ansible.builtin.apt:
+    name: "{{ api_packages }}"
+    state: present
+
+- name: Create application user
+  ansible.builtin.user:
+    name: "{{ app_user }}"
+    group: "{{ app_group }}"
+    shell: /bin/bash
+    create_home: true
+    home: "/home/{{ app_user }}"
+    system: false
+    state: present
+
+- name: Create application directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+  loop:
+    - "{{ app_dir }}"
+    - "{{ app_log_dir }}"
+    - "{{ app_config_dir }}"
+    - "{{ app_dir }}/releases"
+    - "{{ app_dir }}/shared"
+    - "{{ app_dir }}/current"
+
+- name: Configure Nginx (main config)
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/nginx.conf
+    mode: "0644"
+    validate: "nginx -t -c %s"
+  notify: Reload Nginx
+
+- name: Configure Nginx virtual host for API
+  ansible.builtin.template:
+    src: nginx-api.conf.j2
+    dest: /etc/nginx/sites-available/busuu-api
+    mode: "0644"
+  notify: Reload Nginx
+
+- name: Enable Nginx API site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/busuu-api
+    dest: /etc/nginx/sites-enabled/busuu-api
+    state: link
+  notify: Reload Nginx
+
+- name: Remove Nginx default site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload Nginx
+
+- name: Deploy application systemd service
+  ansible.builtin.template:
+    src: busuu-api.service.j2
+    dest: /etc/systemd/system/busuu-api.service
+    mode: "0644"
+  notify: Reload Systemd
+
+- name: Configure application properties template
+  ansible.builtin.template:
+    src: application.properties.j2
+    dest: "{{ app_config_dir }}/application.properties"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0640"
+  notify: Restart busuu API
+
+- name: Configure JVM options
+  ansible.builtin.template:
+    src: jvm.options.j2
+    dest: "{{ app_config_dir }}/jvm.options"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0640"
+
+- name: Start and enable Nginx
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true
+
+- name: Configure logrotate for API
+  ansible.builtin.template:
+    src: logrotate-api.j2
+    dest: /etc/logrotate.d/busuu-api
+    mode: "0644"
+
+- name: Open API firewall ports
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "{{ item.port }}"
+    source: "{{ item.src | default('0.0.0.0/0') }}"
+    jump: ACCEPT
+    comment: "API {{ item.desc }}"
+  loop: "{{ api_allowed_ports }}"
+  notify: Save iptables

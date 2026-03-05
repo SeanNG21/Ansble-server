@@ -1,0 +1,36 @@
+---
+# ============================================================
+# API Environment Setup Playbook
+# ============================================================
+
+- name: "Prepare API Server Environment"
+  hosts: api_servers
+  become: true
+  gather_facts: true
+  vars_files:
+    - "{{ playbook_dir }}/../group_vars/vault.yml"
+
+  roles:
+    - role: api_env
+      tags: [api_env]
+
+  post_tasks:
+    - name: Verify Java installation
+      ansible.builtin.command: java -version
+      register: java_version_check
+      changed_when: false
+
+    - name: Verify Nginx is running
+      ansible.builtin.service_facts:
+
+    - name: Assert Nginx is active
+      ansible.builtin.assert:
+        that: "'nginx.service' in ansible_facts.services and ansible_facts.services['nginx.service'].state == 'running'"
+
+    - name: Print API env summary
+      ansible.builtin.debug:
+        msg:
+          - "✅ API Environment ready on {{ inventory_hostname }}"
+          - "Java: {{ java_version_check.stderr | regex_search('version \"(.+?)\"', '\\1') | first }}"
+          - "Nginx: running"
+          - "App dir: {{ app_dir }}"

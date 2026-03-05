@@ -1,0 +1,120 @@
+---
+# ============================================================
+# Kafka Role
+# ============================================================
+
+- name: Install Java (required for Kafka)
+  ansible.builtin.apt:
+    name:
+      - openjdk-17-jdk
+      - openjdk-17-jre
+    state: present
+
+- name: Create Kafka user and group
+  ansible.builtin.group:
+    name: "{{ kafka_group }}"
+    state: present
+
+- name: Create Kafka user
+  ansible.builtin.user:
+    name: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    shell: /bin/false
+    create_home: false
+    system: true
+    state: present
+
+- name: Create Kafka directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0755"
+  loop:
+    - "{{ kafka_install_dir }}"
+    - "{{ kafka_data_dir }}"
+    - "{{ kafka_log_dir }}"
+
+- name: Check if Kafka already installed
+  ansible.builtin.stat:
+    path: "{{ kafka_install_dir }}/bin/kafka-server-start.sh"
+  register: kafka_installed
+
+- name: Download Kafka
+  ansible.builtin.get_url:
+    url: "https://downloads.apache.org/kafka/{{ kafka_version }}/kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
+    dest: "/tmp/kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
+    mode: "0644"
+  when: not kafka_installed.stat.exists
+
+- name: Extract Kafka
+  ansible.builtin.unarchive:
+    src: "/tmp/kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
+    dest: "{{ kafka_install_dir }}"
+    remote_src: true
+    extra_opts: ["--strip-components=1"]
+    creates: "{{ kafka_install_dir }}/bin/kafka-server-start.sh"
+  when: not kafka_installed.stat.exists
+
+- name: Set ownership on Kafka install dir
+  ansible.builtin.file:
+    path: "{{ kafka_install_dir }}"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    recurse: true
+
+- name: Configure server.properties
+  ansible.builtin.template:
+    src: server.properties.j2
+    dest: "{{ kafka_install_dir }}/config/server.properties"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0644"
+  notify: Restart Kafka
+
+- name: Configure Kafka JVM options
+  ansible.builtin.template:
+    src: kafka-env.sh.j2
+    dest: "{{ kafka_install_dir }}/bin/kafka-server-env.sh"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0755"
+  notify: Restart Kafka
+
+- name: Configure log4j for Kafka
+  ansible.builtin.template:
+    src: log4j.properties.j2
+    dest: "{{ kafka_install_dir }}/config/log4j.properties"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0644"
+  notify: Restart Kafka
+
+- name: Deploy Kafka systemd service
+  ansible.builtin.template:
+    src: kafka.service.j2
+    dest: /etc/systemd/system/kafka.service
+    mode: "0644"
+  notify:
+    - Reload Systemd
+    - Restart Kafka
+
+- name: Enable and start Kafka
+  ansible.builtin.service:
+    name: kafka
+    state: started
+    enabled: true
+
+- name: Open Kafka firewall ports
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "{{ item.port }}"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "Kafka {{ item.desc }}"
+  loop:
+    - { port: "{{ kafka_port }}", desc: "broker" }
+    - { port: "{{ kafka_jmx_port }}", desc: "JMX" }
+  notify: Save iptables

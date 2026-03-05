@@ -1,0 +1,138 @@
+---
+# ============================================================
+# Zookeeper Role
+# ============================================================
+
+- name: Install Java (required for Zookeeper)
+  ansible.builtin.apt:
+    name:
+      - openjdk-17-jdk
+      - openjdk-17-jre
+    state: present
+    update_cache: true
+
+- name: Set JAVA_HOME
+  ansible.builtin.lineinfile:
+    path: /etc/environment
+    regexp: "^JAVA_HOME="
+    line: 'JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64'
+    state: present
+
+- name: Create Zookeeper user and group
+  ansible.builtin.user:
+    name: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    shell: /bin/false
+    create_home: false
+    system: true
+    state: present
+
+- name: Create Zookeeper group
+  ansible.builtin.group:
+    name: "{{ zookeeper_group }}"
+    state: present
+
+- name: Create required directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    mode: "0755"
+  loop:
+    - "{{ zookeeper_install_dir }}"
+    - "{{ zookeeper_data_dir }}"
+    - "{{ zookeeper_log_dir }}"
+
+- name: Check if Zookeeper is already installed
+  ansible.builtin.stat:
+    path: "{{ zookeeper_install_dir }}/bin/zkServer.sh"
+  register: zk_installed
+
+- name: Download Zookeeper
+  ansible.builtin.get_url:
+    url: "https://downloads.apache.org/zookeeper/zookeeper-{{ zookeeper_version }}/apache-zookeeper-{{ zookeeper_version }}-bin.tar.gz"
+    dest: "/tmp/zookeeper-{{ zookeeper_version }}.tar.gz"
+    mode: "0644"
+  when: not zk_installed.stat.exists
+
+- name: Extract Zookeeper
+  ansible.builtin.unarchive:
+    src: "/tmp/zookeeper-{{ zookeeper_version }}.tar.gz"
+    dest: "{{ zookeeper_install_dir }}"
+    remote_src: true
+    extra_opts: ["--strip-components=1"]
+    creates: "{{ zookeeper_install_dir }}/bin/zkServer.sh"
+  when: not zk_installed.stat.exists
+
+- name: Set ownership on install dir
+  ansible.builtin.file:
+    path: "{{ zookeeper_install_dir }}"
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    recurse: true
+
+- name: Configure zoo.cfg
+  ansible.builtin.template:
+    src: zoo.cfg.j2
+    dest: "{{ zookeeper_install_dir }}/conf/zoo.cfg"
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    mode: "0644"
+  notify: Restart Zookeeper
+
+- name: Configure JVM options
+  ansible.builtin.template:
+    src: java.env.j2
+    dest: "{{ zookeeper_install_dir }}/conf/java.env"
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    mode: "0644"
+  notify: Restart Zookeeper
+
+- name: Write myid file
+  ansible.builtin.copy:
+    content: "{{ zoo_id }}"
+    dest: "{{ zookeeper_data_dir }}/myid"
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    mode: "0644"
+  notify: Restart Zookeeper
+
+- name: Configure log4j for Zookeeper
+  ansible.builtin.template:
+    src: log4j.properties.j2
+    dest: "{{ zookeeper_install_dir }}/conf/log4j.properties"
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    mode: "0644"
+  notify: Restart Zookeeper
+
+- name: Deploy Zookeeper systemd service
+  ansible.builtin.template:
+    src: zookeeper.service.j2
+    dest: /etc/systemd/system/zookeeper.service
+    mode: "0644"
+  notify:
+    - Reload Systemd
+    - Restart Zookeeper
+
+- name: Enable and start Zookeeper
+  ansible.builtin.service:
+    name: zookeeper
+    state: started
+    enabled: true
+
+- name: Open Zookeeper firewall ports
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "{{ item.port }}"
+    source: "{{ item.src | default('10.10.0.0/16') }}"
+    jump: ACCEPT
+    comment: "Zookeeper {{ item.desc }}"
+  loop:
+    - { port: "{{ zookeeper_client_port }}", desc: "client" }
+    - { port: "{{ zookeeper_leader_port }}", desc: "leader", src: "10.10.3.0/24" }
+    - { port: "{{ zookeeper_election_port }}", desc: "election", src: "10.10.3.0/24" }
+  notify: Save iptables

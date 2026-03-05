@@ -1,0 +1,36 @@
+---
+# ============================================================
+# HAProxy Playbook
+# ============================================================
+
+- name: "Deploy HAProxy Load Balancer"
+  hosts: haproxy_servers
+  become: true
+  gather_facts: true
+  vars_files:
+    - "{{ playbook_dir }}/../group_vars/vault.yml"
+
+  roles:
+    - role: haproxy
+      tags: [haproxy]
+
+  post_tasks:
+    - name: Verify HAProxy is running
+      ansible.builtin.service_facts:
+
+    - name: Assert HAProxy service is active
+      ansible.builtin.assert:
+        that: "'haproxy.service' in ansible_facts.services and ansible_facts.services['haproxy.service'].state == 'running'"
+        fail_msg: "HAProxy is not running on {{ inventory_hostname }}"
+
+    - name: Check HAProxy stats endpoint
+      ansible.builtin.uri:
+        url: "http://{{ ansible_default_ipv4.address }}:{{ haproxy_redis_stats_port }}/stats"
+        user: "{{ haproxy_redis_stats_user }}"
+        password: "{{ haproxy_redis_stats_password }}"
+        status_code: 200
+      register: haproxy_stats
+
+    - name: Print HAProxy status
+      ansible.builtin.debug:
+        msg: "✅ HAProxy running on {{ inventory_hostname }} - Stats: HTTP {{ haproxy_stats.status }}"

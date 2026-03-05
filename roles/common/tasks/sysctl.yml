@@ -1,0 +1,56 @@
+---
+# ============================================================
+# Sysctl Kernel Tuning
+# ============================================================
+
+- name: Apply sysctl settings
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    state: present
+    reload: true
+    sysctl_file: /etc/sysctl.d/99-busuu.conf
+  loop: "{{ sysctl_settings | dict2items }}"
+  notify: Apply sysctl
+
+- name: Configure transparent hugepages (disable for DB performance)
+  ansible.builtin.shell: |
+    echo never > /sys/kernel/mm/transparent_hugepage/enabled
+    echo never > /sys/kernel/mm/transparent_hugepage/defrag
+  changed_when: true
+
+- name: Persist transparent hugepages setting via rc.local
+  ansible.builtin.lineinfile:
+    path: /etc/rc.local
+    line: "{{ item }}"
+    create: true
+    mode: "0755"
+  loop:
+    - "#!/bin/bash"
+    - "echo never > /sys/kernel/mm/transparent_hugepage/enabled"
+    - "echo never > /sys/kernel/mm/transparent_hugepage/defrag"
+    - "exit 0"
+
+- name: Configure system limits (security limits.conf)
+  ansible.builtin.template:
+    src: limits.conf.j2
+    dest: /etc/security/limits.conf
+    mode: "0644"
+
+- name: Add limits.d file for busuu
+  ansible.builtin.template:
+    src: busuu-limits.conf.j2
+    dest: /etc/security/limits.d/99-busuu.conf
+    mode: "0644"
+
+- name: Enable pam_limits in /etc/pam.d/common-session
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/common-session
+    line: "session required pam_limits.so"
+    state: present
+
+- name: Enable pam_limits for non-interactive sessions
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/common-session-noninteractive
+    line: "session required pam_limits.so"
+    state: present

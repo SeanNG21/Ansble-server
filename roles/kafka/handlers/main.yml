@@ -1,0 +1,13 @@
+---
+- name: Restart Kafka
+  ansible.builtin.service:
+    name: kafka
+    state: restarted
+
+- name: Reload Systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Save iptables
+  ansible.builtin.command: netfilter-persistent save
+  changed_when: true

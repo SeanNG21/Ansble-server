@@ -1,0 +1,24 @@
+---
+- name: Reload Nginx
+  ansible.builtin.service:
+    name: nginx
+    state: reloaded
+
+- name: Restart Nginx
+  ansible.builtin.service:
+    name: nginx
+    state: restarted
+
+- name: Restart busuu API
+  ansible.builtin.service:
+    name: busuu-api
+    state: restarted
+  ignore_errors: true
+
+- name: Reload Systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Save iptables
+  ansible.builtin.command: netfilter-persistent save
+  changed_when: true

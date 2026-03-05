@@ -1,0 +1,92 @@
+# ============================================================
+# busuu HCI Infrastructure - Production Inventory
+# ============================================================
+
+# ── Setup / Management Servers ──────────────────────────────
+[setup_servers]
+sys-setup1  ansible_host=10.10.0.11  node_id=1
+sys-setup2  ansible_host=10.10.0.12  node_id=2
+
+# ── Portal Servers ───────────────────────────────────────────
+[portal_servers]
+portal1     ansible_host=10.10.1.11  node_id=1
+portal2     ansible_host=10.10.1.12  node_id=2
+
+# ── API Servers ──────────────────────────────────────────────
+[api_servers]
+api1        ansible_host=10.10.2.11  node_id=1
+api2        ansible_host=10.10.2.12  node_id=2
+
+# ── Database Servers (MariaDB Galera Cluster) ─────────────────
+[db_servers]
+db1         ansible_host=10.10.3.11  node_id=1  galera_node_name=db1  galera_bootstrap=true
+db2         ansible_host=10.10.3.12  node_id=2  galera_node_name=db2  galera_bootstrap=false
+db3         ansible_host=10.10.3.13  node_id=3  galera_node_name=db3  galera_bootstrap=false
+
+# ── Batch Servers ────────────────────────────────────────────
+[batch_servers]
+batch1      ansible_host=10.10.4.11  node_id=1
+batch2      ansible_host=10.10.4.12  node_id=2
+batch3      ansible_host=10.10.4.13  node_id=3
+
+# ── Zookeeper Cluster ─────────────────────────────────────────
+[zookeeper_servers]
+zk1         ansible_host=10.10.3.11  zoo_id=1
+zk2         ansible_host=10.10.3.12  zoo_id=2
+zk3         ansible_host=10.10.3.13  zoo_id=3
+
+# ── Kafka Cluster ─────────────────────────────────────────────
+[kafka_servers]
+kafka1      ansible_host=10.10.4.11  broker_id=1
+kafka2      ansible_host=10.10.4.12  broker_id=2
+kafka3      ansible_host=10.10.4.13  broker_id=3
+
+# ── Redis Cluster (Master + Replicas + Sentinel) ──────────────
+[redis_master]
+redis1      ansible_host=10.10.5.11  redis_role=master
+
+[redis_replicas]
+redis2      ansible_host=10.10.5.12  redis_role=replica  redis_master_host=10.10.5.11
+redis3      ansible_host=10.10.5.13  redis_role=replica  redis_master_host=10.10.5.11
+
+[redis_servers:children]
+redis_master
+redis_replicas
+
+[redis_sentinel]
+redis1      ansible_host=10.10.5.11
+redis2      ansible_host=10.10.5.12
+redis3      ansible_host=10.10.5.13
+
+[haproxy_servers]
+haproxy1    ansible_host=10.10.5.21
+haproxy2    ansible_host=10.10.5.22
+
+# ── Group Aggregation ────────────────────────────────────────
+[busuu_app:children]
+portal_servers
+api_servers
+batch_servers
+
+[busuu_data:children]
+db_servers
+redis_servers
+haproxy_servers
+
+[busuu_middleware:children]
+zookeeper_servers
+kafka_servers
+
+[all_busuu:children]
+setup_servers
+busuu_app
+busuu_data
+busuu_middleware
+
+# ── Global Variables ──────────────────────────────────────────
+[all:vars]
+ansible_user=ansible
+ansible_ssh_private_key_file=~/.ssh/busuu_ansible_rsa
+ansible_python_interpreter=/usr/bin/python3
+timezone=Asia/Ho_Chi_Minh
+ntp_servers=["time1.google.com", "time2.google.com"]

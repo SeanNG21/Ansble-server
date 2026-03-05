@@ -1,0 +1,83 @@
+---
+# ============================================================
+# ClamAV Antivirus Role
+# ============================================================
+
+- name: Install ClamAV packages
+  ansible.builtin.apt:
+    name:
+      - clamav
+      - clamav-daemon
+      - clamav-freshclam
+    state: present
+    update_cache: true
+
+- name: Stop freshclam before update (required for initial update)
+  ansible.builtin.service:
+    name: clamav-freshclam
+    state: stopped
+  ignore_errors: true
+
+- name: Update ClamAV signatures
+  ansible.builtin.command: freshclam
+  register: freshclam_result
+  failed_when: freshclam_result.rc != 0 and 'already up-to-date' not in freshclam_result.stdout
+  changed_when: "'Updated' in freshclam_result.stdout"
+
+- name: Configure ClamAV freshclam
+  ansible.builtin.template:
+    src: freshclam.conf.j2
+    dest: /etc/clamav/freshclam.conf
+    mode: "0644"
+  notify: Restart Freshclam
+
+- name: Configure ClamAV daemon
+  ansible.builtin.template:
+    src: clamd.conf.j2
+    dest: /etc/clamav/clamd.conf
+    mode: "0644"
+  notify: Restart ClamAV
+
+- name: Start and enable ClamAV services
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - clamav-freshclam
+    - clamav-daemon
+
+- name: Configure daily ClamAV scan via cron
+  ansible.builtin.cron:
+    name: "clamav daily scan"
+    hour: "2"
+    minute: "0"
+    job: >
+      clamscan -r /home /opt /var/www --log=/var/log/clamav/daily-scan.log
+      --infected --quiet 2>&1 | mail -s "ClamAV Scan Report - {{ inventory_hostname }}"
+      ops@busuu.vn || true
+    user: root
+    state: present
+
+- name: Create ClamAV log directory
+  ansible.builtin.file:
+    path: /var/log/clamav
+    state: directory
+    owner: clamav
+    group: clamav
+    mode: "0755"
+
+- name: Configure logrotate for ClamAV
+  ansible.builtin.copy:
+    content: |
+      /var/log/clamav/*.log {
+          monthly
+          rotate 12
+          compress
+          delaycompress
+          missingok
+          notifempty
+          create 0640 clamav clamav
+      }
+    dest: /etc/logrotate.d/clamav-custom
+    mode: "0644"

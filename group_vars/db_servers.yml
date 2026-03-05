@@ -1,0 +1,68 @@
+---
+# ============================================================
+# MariaDB Galera Cluster - Group Variables
+# ============================================================
+
+mariadb_version: "10.11"
+mariadb_port: 3306
+mariadb_bind_address: "0.0.0.0"
+mariadb_datadir: /var/lib/mysql
+mariadb_log_dir: /var/log/mysql
+mariadb_pid_file: /run/mysqld/mysqld.pid
+
+# Galera settings
+galera_cluster_name: busuu_galera_cluster
+galera_cluster_nodes:
+  - 10.10.3.11
+  - 10.10.3.12
+  - 10.10.3.13
+galera_sst_method: mariabackup
+galera_sst_user: sstuser
+galera_sst_password: "{{ vault_galera_sst_password }}"
+
+# MariaDB root
+mariadb_root_password: "{{ vault_mariadb_root_password }}"
+
+# Application databases
+mariadb_databases:
+  - name: busuu_core
+    collation: utf8mb4_unicode_ci
+    encoding: utf8mb4
+  - name: busuu_portal
+    collation: utf8mb4_unicode_ci
+    encoding: utf8mb4
+  - name: busuu_batch
+    collation: utf8mb4_unicode_ci
+    encoding: utf8mb4
+
+mariadb_users:
+  - name: busuu_app
+    host: "10.10.%"
+    password: "{{ vault_mariadb_app_password }}"
+    priv: "busuu_core.*:ALL/busuu_portal.*:ALL/busuu_batch.*:ALL"
+  - name: busuu_readonly
+    host: "10.10.%"
+    password: "{{ vault_mariadb_readonly_password }}"
+    priv: "busuu_core.*:SELECT/busuu_portal.*:SELECT/busuu_batch.*:SELECT"
+  - name: sstuser
+    host: "localhost"
+    password: "{{ vault_galera_sst_password }}"
+    priv: "*.*:RELOAD,LOCK TABLES,PROCESS,REPLICATION CLIENT"
+
+# Performance tuning
+mariadb_innodb_buffer_pool_size: "4G"
+mariadb_innodb_log_file_size: "512M"
+mariadb_innodb_flush_log_at_trx_commit: 2
+mariadb_innodb_flush_method: O_DIRECT
+mariadb_max_connections: 500
+mariadb_query_cache_size: 0
+mariadb_thread_cache_size: 50
+
+# Firewall for MariaDB
+mariadb_firewall_allowed_networks:
+  - 10.10.0.0/16
+mariadb_galera_firewall_ports:
+  - 3306   # MariaDB
+  - 4444   # SST
+  - 4567   # Galera replication
+  - 4568   # IST

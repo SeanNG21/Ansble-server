@@ -1,0 +1,77 @@
+---
+# ============================================================
+# Shell Profile & Bashrc Configuration
+# ============================================================
+
+- name: Deploy global /etc/profile.d/busuu.sh
+  ansible.builtin.template:
+    src: busuu-profile.sh.j2
+    dest: /etc/profile.d/busuu.sh
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy global /etc/bash.bashrc additions
+  ansible.builtin.blockinfile:
+    path: /etc/bash.bashrc
+    marker: "# {mark} busuu MANAGED BLOCK"
+    block: |
+      # History settings
+      export HISTSIZE=10000
+      export HISTFILESIZE=20000
+      export HISTTIMEFORMAT="%F %T "
+      export HISTCONTROL=ignoredups:erasedups
+      shopt -s histappend
+      PROMPT_COMMAND="history -a; $PROMPT_COMMAND"
+
+      # Useful aliases
+      alias ll='ls -alFh --color=auto'
+      alias la='ls -A'
+      alias l='ls -CF'
+      alias grep='grep --color=auto'
+      alias df='df -h'
+      alias du='du -h'
+      alias free='free -h'
+      alias ps='ps auxf'
+      alias netstat='netstat -tulanp'
+
+      # Safety aliases
+      alias rm='rm -i'
+      alias cp='cp -i'
+      alias mv='mv -i'
+
+      # Environment
+      export EDITOR=vim
+      export LANG=en_US.UTF-8
+      export LC_ALL=en_US.UTF-8
+      export TZ={{ timezone }}
+
+- name: Deploy /etc/vimrc for all users
+  ansible.builtin.copy:
+    content: |
+      syntax on
+      set number
+      set tabstop=4
+      set shiftwidth=4
+      set expandtab
+      set autoindent
+      set background=dark
+      set backspace=indent,eol,start
+      set ruler
+      set showcmd
+      set hlsearch
+      set incsearch
+    dest: /etc/vim/vimrc.local
+    mode: "0644"
+
+- name: Set system locale
+  ansible.builtin.command: locale-gen en_US.UTF-8
+  changed_when: false
+
+- name: Update /etc/locale
+  ansible.builtin.copy:
+    content: |
+      LANG=en_US.UTF-8
+      LC_ALL=en_US.UTF-8
+    dest: /etc/default/locale
+    mode: "0644"

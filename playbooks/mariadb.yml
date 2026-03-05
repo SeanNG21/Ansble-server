@@ -1,0 +1,101 @@
+---
+# ============================================================
+# MariaDB Galera Cluster Playbook
+# ============================================================
+
+- name: "Deploy MariaDB Galera Cluster - Install on all nodes"
+  hosts: db_servers
+  become: true
+  gather_facts: true
+  vars_files:
+    - "{{ playbook_dir }}/../group_vars/vault.yml"
+
+  roles:
+    - role: mariadb
+      tags: [mariadb]
+
+# Bootstrap the primary node first
+- name: "Bootstrap Galera Cluster - Primary Node"
+  hosts: db_servers
+  become: true
+  gather_facts: true
+  vars_files:
+    - "{{ playbook_dir }}/../group_vars/vault.yml"
+
+  tasks:
+    - name: Bootstrap Galera on primary node
+      ansible.builtin.command: galera_new_cluster
+      when: galera_bootstrap | bool
+      register: galera_bootstrap_result
+
+    - name: Wait for primary node to be ready
+      ansible.builtin.wait_for:
+        host: "{{ ansible_default_ipv4.address }}"
+        port: "{{ mariadb_port }}"
+        timeout: 60
+      when: galera_bootstrap | bool
+
+    - name: Start MariaDB on secondary nodes
+      ansible.builtin.service:
+        name: mariadb
+        state: started
+        enabled: true
+      when: not galera_bootstrap | bool
+
+    - name: Wait for all nodes to join cluster
+      ansible.builtin.shell: |
+        mysql -uroot -p{{ vault_mariadb_root_password }} -e \
+        "SHOW STATUS LIKE 'wsrep_cluster_size';" | grep wsrep_cluster_size | awk '{print $2}'
+      register: cluster_size
+      until: cluster_size.stdout == "3"
+      retries: 30
+      delay: 10
+      changed_when: false
+      run_once: true
+      when: galera_bootstrap | bool
+
+    - name: Print cluster status
+      ansible.builtin.debug:
+        msg: "✅ Galera cluster size: {{ cluster_size.stdout }}"
+      when: galera_bootstrap | bool and cluster_size is defined
+
+- name: "Post-Bootstrap - Create databases and users"
+  hosts: db_servers[0]
+  become: true
+  gather_facts: false
+  vars_files:
+    - "{{ playbook_dir }}/../group_vars/vault.yml"
+
+  tasks:
+    - name: Create application databases
+      community.mysql.mysql_db:
+        name: "{{ item.name }}"
+        collation: "{{ item.collation }}"
+        encoding: "{{ item.encoding }}"
+        state: present
+        login_user: root
+        login_password: "{{ vault_mariadb_root_password }}"
+      loop: "{{ mariadb_databases }}"
+
+    - name: Create database users
+      community.mysql.mysql_user:
+        name: "{{ item.name }}"
+        host: "{{ item.host }}"
+        password: "{{ item.password }}"
+        priv: "{{ item.priv }}"
+        state: present
+        login_user: root
+        login_password: "{{ vault_mariadb_root_password }}"
+      loop: "{{ mariadb_users }}"
+      no_log: true
+
+    - name: Verify Galera cluster status
+      community.mysql.mysql_query:
+        query: "SHOW STATUS LIKE 'wsrep_%'"
+        login_user: root
+        login_password: "{{ vault_mariadb_root_password }}"
+      register: galera_status
+
+    - name: Print Galera status summary
+      ansible.builtin.debug:
+        msg: "✅ MariaDB Galera Cluster deployed successfully"

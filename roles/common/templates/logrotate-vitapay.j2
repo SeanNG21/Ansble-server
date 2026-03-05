@@ -1,0 +1,30 @@
+# Managed by Ansible - Logrotate for busuu application logs
+/var/log/busuu/*.log {
+    daily
+    rotate 30
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 busuu busuu
+    sharedscripts
+    postrotate
+        if [ -f /var/run/busuu.pid ]; then
+            kill -USR1 $(cat /var/run/busuu.pid) 2>/dev/null || true
+        fi
+    endscript
+}
+
+/var/log/nginx/*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 www-data adm
+    sharedscripts
+    postrotate
+        [ -f /var/run/nginx.pid ] && kill -USR1 $(cat /var/run/nginx.pid) 2>/dev/null || true
+    endscript
+}

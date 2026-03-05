@@ -1,0 +1,50 @@
+# Managed by Ansible - Do not edit manually
+# busuu-infra-ansible / roles/common/templates/sshd_config.j2
+
+Port {{ ssh_port }}
+AddressFamily inet
+ListenAddress 0.0.0.0
+
+# Authentication
+PermitRootLogin {{ ssh_permit_root_login }}
+MaxAuthTries {{ ssh_max_auth_tries }}
+PubkeyAuthentication yes
+AuthorizedKeysFile .ssh/authorized_keys
+PasswordAuthentication {{ ssh_password_auth }}
+ChallengeResponseAuthentication no
+UsePAM yes
+
+# Connection settings
+ClientAliveInterval {{ ssh_client_alive_interval }}
+ClientAliveCountMax {{ ssh_client_alive_count_max }}
+LoginGraceTime 60
+MaxSessions 10
+MaxStartups 10:30:100
+
+# Forwarding - restrict
+X11Forwarding no
+AllowTcpForwarding yes
+GatewayPorts no
+PermitTunnel no
+
+# Security
+StrictModes yes
+IgnoreRhosts yes
+PermitEmptyPasswords no
+HostbasedAuthentication no
+IgnoreUserKnownHosts yes
+
+# Logging
+SyslogFacility AUTH
+LogLevel VERBOSE
+
+# SFTP
+Subsystem sftp /usr/lib/openssh/sftp-server
+
+# Allowed users
+AllowUsers ansible busuu
+
+# Ciphers (modern, secure)
+Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr
+MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com
+KexAlgorithms curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512

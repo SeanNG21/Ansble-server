@@ -1,0 +1,62 @@
+---
+# ============================================================
+# Redis Cluster + Sentinel + HAProxy - Group Variables
+# ============================================================
+
+redis_version: "7.2"
+redis_port: 6379
+redis_sentinel_port: 26379
+redis_user: redis
+redis_group: redis
+redis_data_dir: /data/redis
+redis_log_dir: /var/log/redis
+redis_config_dir: /etc/redis
+
+# Redis auth
+redis_requirepass: "{{ vault_redis_password }}"
+redis_masterauth: "{{ vault_redis_password }}"
+
+# Redis memory
+redis_maxmemory: "2gb"
+redis_maxmemory_policy: allkeys-lru
+
+# Redis persistence
+redis_save:
+  - "900 1"
+  - "300 10"
+  - "60 10000"
+redis_appendonly: "yes"
+redis_appendfsync: everysec
+
+# Sentinel config
+redis_sentinel_master_name: busuu_master
+redis_sentinel_master_host: 10.10.5.11
+redis_sentinel_quorum: 2
+redis_sentinel_down_after_ms: 5000
+redis_sentinel_failover_timeout: 10000
+redis_sentinel_parallel_syncs: 1
+
+redis_sentinel_nodes:
+  - host: 10.10.5.11
+    port: 26379
+  - host: 10.10.5.12
+    port: 26379
+  - host: 10.10.5.13
+    port: 26379
+
+# HAProxy for Redis
+haproxy_redis_frontend_port: 6380
+haproxy_redis_stats_port: 8404
+haproxy_redis_stats_user: admin
+haproxy_redis_stats_password: "{{ vault_haproxy_stats_password }}"
+
+redis_nodes:
+  - host: 10.10.5.11
+    port: 6379
+    name: redis1
+  - host: 10.10.5.12
+    port: 6379
+    name: redis2
+  - host: 10.10.5.13
+    port: 6379
+    name: redis3

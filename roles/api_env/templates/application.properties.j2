@@ -1,0 +1,49 @@
+# Managed by Ansible - roles/api_env/templates/application.properties.j2
+# busuu API Application Configuration
+
+# Server
+server.port={{ app_port }}
+server.servlet.context-path=/api
+management.server.port={{ app_management_port }}
+management.endpoints.web.exposure.include=health,info,metrics,prometheus
+
+# DataSource - MariaDB Galera Cluster
+spring.datasource.url=jdbc:mariadb:sequential://{{ galera_cluster_nodes | join(',') }}/busuu_core?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh
+spring.datasource.username=busuu_app
+spring.datasource.password={{ vault_mariadb_app_password }}
+spring.datasource.driver-class-name=org.mariadb.jdbc.Driver
+spring.datasource.hikari.maximum-pool-size=30
+spring.datasource.hikari.minimum-idle=5
+spring.datasource.hikari.connection-timeout=30000
+spring.datasource.hikari.idle-timeout=600000
+spring.datasource.hikari.max-lifetime=1800000
+
+# Redis (via Sentinel)
+spring.redis.sentinel.master={{ redis_sentinel_master_name }}
+spring.redis.sentinel.nodes={{ redis_sentinel_nodes | map(attribute='host') | zip(redis_sentinel_nodes | map(attribute='port')) | map('join', ':') | join(',') }}
+spring.redis.password={{ vault_redis_password }}
+spring.redis.timeout=2000ms
+spring.redis.lettuce.pool.max-active=20
+spring.redis.lettuce.pool.min-idle=5
+
+# Kafka
+spring.kafka.bootstrap-servers={{ kafka_brokers | map(attribute='host') | zip([kafka_port] * (kafka_brokers | length)) | map('join', ':') | join(',') }}
+spring.kafka.consumer.group-id=busuu-api
+spring.kafka.consumer.auto-offset-reset=earliest
+spring.kafka.consumer.enable-auto-commit=false
+spring.kafka.producer.acks=all
+spring.kafka.producer.retries=3
+
+# Logging
+logging.level.root=INFO
+logging.level.vn.busuu=INFO
+logging.file.name={{ app_log_dir }}/busuu-api.log
+logging.pattern.console=%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n
+
+# JWT
+jwt.secret={{ vault_app_jwt_secret }}
+jwt.expiration=86400000
+
+# Application
+spring.application.name=busuu-api
+spring.profiles.active={{ env }}

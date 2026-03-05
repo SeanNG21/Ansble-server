@@ -1,0 +1,108 @@
+---
+# ============================================================
+# Setup/Management Servers Playbook
+# sys-setup1, sys-setup2
+# ============================================================
+
+- name: "Configure Setup Servers"
+  hosts: setup_servers
+  become: true
+  gather_facts: true
+
+  pre_tasks:
+    - name: Update hostname
+      ansible.builtin.hostname:
+        name: "{{ inventory_hostname }}"
+
+  tasks:
+    - name: Install Ansible and management tools
+      ansible.builtin.apt:
+        name:
+          - ansible
+          - ansible-lint
+          - python3-pip
+          - python3-paramiko
+          - sshpass
+          - git
+          - make
+        state: present
+        update_cache: true
+
+    - name: Install Python libraries for Ansible modules
+      ansible.builtin.pip:
+        name:
+          - PyMySQL
+          - kazoo
+          - redis
+          - boto3
+          - dnspython
+        state: present
+        executable: pip3
+
+    - name: Create ansible workspace directory
+      ansible.builtin.file:
+        path: /opt/ansible-workspace
+        state: directory
+        owner: ansible
+        group: ansible
+        mode: "0755"
+
+    - name: Create SSH key for Ansible user
+      ansible.builtin.user:
+        name: ansible
+        generate_ssh_key: true
+        ssh_key_bits: 4096
+        ssh_key_file: /home/ansible/.ssh/busuu_ansible_rsa
+        ssh_key_type: rsa
+        ssh_key_comment: "ansible@busuu"
+
+    - name: Configure known_hosts for all managed servers
+      ansible.builtin.known_hosts:
+        path: /home/ansible/.ssh/known_hosts
+        name: "{{ hostvars[item]['ansible_host'] }}"
+        key: "{{ lookup('pipe', 'ssh-keyscan -t rsa ' + hostvars[item]['ansible_host']) }}"
+      loop: "{{ groups['all_busuu'] }}"
+      when: hostvars[item]['ansible_host'] is defined
+      ignore_errors: true
+
+    - name: Set up /etc/hosts for all servers
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        line: "{{ hostvars[item]['ansible_host'] }}  {{ item }}"
+        state: present
+      loop: "{{ groups['all_busuu'] }}"
+      when: hostvars[item]['ansible_host'] is defined
+
+    - name: Clone infra ansible repo
+      ansible.builtin.git:
+        repo: "git@github.com:busuu/busuu-infra-ansible.git"
+        dest: /opt/ansible-workspace/busuu-infra-ansible
+        version: main
+        accept_hostkey: true
+      become_user: ansible
+      ignore_errors: true
+
+    - name: Create cron for ansible pull (GitOps mode)
+      ansible.builtin.cron:
+        name: "ansible-pull busuu"
+        minute: "*/30"
+        job: >
+          cd /opt/ansible-workspace/busuu-infra-ansible &&
+          git pull origin main >>
+          /var/log/ansible/ansible-pull.log 2>&1
+        user: ansible
+        state: present
+
+    - name: Configure logrotate for Ansible
+      ansible.builtin.template:
+        src: ansible-logrotate.j2
+        dest: /etc/logrotate.d/ansible
+        mode: "0644"
+      vars:
+        log_path: /var/log/ansible
+
+  handlers:
+    - name: Restart cron
+      ansible.builtin.service:
+        name: cron
+        state: restarted

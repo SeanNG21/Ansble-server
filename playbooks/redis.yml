@@ -1,0 +1,84 @@
+---
+# ============================================================
+# Redis Cluster + Sentinel + HAProxy Playbook
+# ============================================================
+
+- name: "Deploy Redis on all nodes"
+  hosts: redis_servers
+  become: true
+  gather_facts: true
+  vars_files:
+    - "{{ playbook_dir }}/../group_vars/vault.yml"
+
+  roles:
+    - role: redis
+      tags: [redis]
+
+- name: "Deploy Redis Sentinel"
+  hosts: redis_sentinel
+  become: true
+  gather_facts: true
+  vars_files:
+    - "{{ playbook_dir }}/../group_vars/vault.yml"
+
+  tasks:
+    - name: Configure Redis Sentinel
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../roles/redis/templates/sentinel.conf.j2"
+        dest: "{{ redis_config_dir }}/sentinel.conf"
+        owner: "{{ redis_user }}"
+        group: "{{ redis_group }}"
+        mode: "0640"
+      notify: Restart Redis Sentinel
+
+    - name: Enable and start Redis Sentinel
+      ansible.builtin.service:
+        name: redis-sentinel
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Restart Redis Sentinel
+      ansible.builtin.service:
+        name: redis-sentinel
+        state: restarted
+
+- name: "Deploy HAProxy for Redis"
+  hosts: haproxy_servers
+  become: true
+  gather_facts: true
+  vars_files:
+    - "{{ playbook_dir }}/../group_vars/vault.yml"
+
+  roles:
+    - role: haproxy
+      tags: [haproxy]
+
+- name: "Verify Redis Cluster Health"
+  hosts: redis_master
+  become: true
+  gather_facts: false
+  vars_files:
+    - "{{ playbook_dir }}/../group_vars/vault.yml"
+
+  tasks:
+    - name: Check Redis replication info
+      ansible.builtin.command: >
+        redis-cli -a {{ vault_redis_password }} info replication
+      register: redis_replication
+      changed_when: false
+      no_log: true
+
+    - name: Print replication status
+      ansible.builtin.debug:
+        msg: "{{ redis_replication.stdout_lines }}"
+
+    - name: Check Sentinel status
+      ansible.builtin.command: >
+        redis-cli -p {{ redis_sentinel_port }} sentinel masters
+      register: sentinel_status
+      changed_when: false
+
+    - name: Print sentinel status
+      ansible.builtin.debug:
+        msg: "✅ Redis Sentinel: {{ sentinel_status.stdout_lines }}"

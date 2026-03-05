@@ -1,0 +1,24 @@
+---
+# ============================================================
+# Vault Variables - ENCRYPT THIS FILE with ansible-vault
+# ansible-vault encrypt group_vars/vault.yml
+# ============================================================
+
+# MariaDB passwords
+vault_mariadb_root_password: "ChangeMe_Root@2024!"
+vault_mariadb_app_password: "ChangeMe_App@2024!"
+vault_mariadb_readonly_password: "ChangeMe_RO@2024!"
+vault_galera_sst_password: "ChangeMe_SST@2024!"
+
+# Redis password
+vault_redis_password: "ChangeMe_Redis@2024!"
+
+# HAProxy stats
+vault_haproxy_stats_password: "ChangeMe_Stats@2024!"
+
+# Kafka SASL (if enabled)
+vault_kafka_sasl_password: "ChangeMe_Kafka@2024!"
+
+# Application secrets
+vault_app_db_password: "ChangeMe_AppDB@2024!"
+vault_app_jwt_secret: "ChangeMe_JWT_Secret_Key_Very_Long@2024!"

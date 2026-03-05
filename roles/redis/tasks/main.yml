@@ -1,0 +1,110 @@
+---
+# ============================================================
+# Redis Role - Master/Replica + Sentinel
+# ============================================================
+
+- name: Add Redis APT repository
+  ansible.builtin.shell: |
+    curl -fsSL https://packages.redis.io/gpg | gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg
+    echo "deb [signed-by=/usr/share/keyrings/redis-archive-keyring.gpg] https://packages.redis.io/deb $(lsb_release -cs) main" | \
+      tee /etc/apt/sources.list.d/redis.list
+  args:
+    creates: /etc/apt/sources.list.d/redis.list
+
+- name: Install Redis
+  ansible.builtin.apt:
+    name:
+      - "redis={{ redis_version }}.*"
+      - redis-sentinel
+    state: present
+    update_cache: true
+
+- name: Create Redis directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ redis_user }}"
+    group: "{{ redis_group }}"
+    mode: "0750"
+  loop:
+    - "{{ redis_data_dir }}"
+    - "{{ redis_log_dir }}"
+    - "{{ redis_config_dir }}"
+
+- name: Configure Redis (Master)
+  ansible.builtin.template:
+    src: redis-master.conf.j2
+    dest: "{{ redis_config_dir }}/redis.conf"
+    owner: "{{ redis_user }}"
+    group: "{{ redis_group }}"
+    mode: "0640"
+  when: redis_role == 'master'
+  notify: Restart Redis
+  no_log: true
+
+- name: Configure Redis (Replica)
+  ansible.builtin.template:
+    src: redis-replica.conf.j2
+    dest: "{{ redis_config_dir }}/redis.conf"
+    owner: "{{ redis_user }}"
+    group: "{{ redis_group }}"
+    mode: "0640"
+  when: redis_role == 'replica'
+  notify: Restart Redis
+  no_log: true
+
+- name: Configure Redis Sentinel
+  ansible.builtin.template:
+    src: sentinel.conf.j2
+    dest: "{{ redis_config_dir }}/sentinel.conf"
+    owner: "{{ redis_user }}"
+    group: "{{ redis_group }}"
+    mode: "0640"
+  notify: Restart Redis Sentinel
+  no_log: true
+
+- name: Deploy Redis systemd service override
+  ansible.builtin.template:
+    src: redis.service.j2
+    dest: /etc/systemd/system/redis-server.service
+    mode: "0644"
+  notify:
+    - Reload Systemd
+    - Restart Redis
+
+- name: Start and enable Redis
+  ansible.builtin.service:
+    name: redis-server
+    state: started
+    enabled: true
+
+- name: Start and enable Redis Sentinel
+  ansible.builtin.service:
+    name: redis-sentinel
+    state: started
+    enabled: true
+
+- name: Open Redis firewall ports
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "{{ item.port }}"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "Redis {{ item.desc }}"
+  loop:
+    - { port: "{{ redis_port }}", desc: "Redis" }
+    - { port: "{{ redis_sentinel_port }}", desc: "Sentinel" }
+  notify: Save iptables
+
+- name: Verify Redis is responding
+  ansible.builtin.command: >
+    redis-cli -a {{ redis_requirepass }} ping
+  register: redis_ping
+  changed_when: false
+  no_log: true
+
+- name: Assert Redis is healthy
+  ansible.builtin.assert:
+    that: "'PONG' in redis_ping.stdout"
+    fail_msg: "Redis on {{ inventory_hostname }} is not responding!"

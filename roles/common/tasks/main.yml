@@ -1,0 +1,40 @@
+---
+# ============================================================
+# Common Role - Main Tasks
+# ============================================================
+
+- name: Include OS packages tasks
+  ansible.builtin.import_tasks: packages.yml
+  tags: [packages]
+
+- name: Include user management tasks
+  ansible.builtin.import_tasks: users.yml
+  tags: [users]
+
+- name: Include SSH hardening tasks
+  ansible.builtin.import_tasks: ssh.yml
+  tags: [ssh]
+
+- name: Include sysctl tuning tasks
+  ansible.builtin.import_tasks: sysctl.yml
+  tags: [sysctl]
+
+- name: Include limits tasks
+  ansible.builtin.import_tasks: limits.yml
+  tags: [limits]
+
+- name: Include timezone/NTP tasks
+  ansible.builtin.import_tasks: ntp.yml
+  tags: [ntp]
+
+- name: Include bashrc/profile tasks
+  ansible.builtin.import_tasks: shell_profile.yml
+  tags: [profile]
+
+- name: Include logrotate tasks
+  ansible.builtin.import_tasks: logrotate.yml
+  tags: [logrotate]
+
+- name: Include hostname tasks
+  ansible.builtin.import_tasks: hostname.yml
+  tags: [hostname]
