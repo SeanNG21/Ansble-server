@@ -1,0 +1,65 @@
+---
+# ============================================================
+# Firewall Rules - API Servers & Portal Servers
+# Open: 80, 443, 8080 (internal), 8081 (internal), VRRP
+# ============================================================
+
+- name: "[API] Allow HTTP port 80"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "80"
+    jump: ACCEPT
+    comment: "API: HTTP public"
+
+- name: "[API] Allow HTTPS port 443"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "443"
+    jump: ACCEPT
+    comment: "API: HTTPS public"
+
+- name: "[API] Allow app port 8080 from internal only"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "8080"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "API: App port internal"
+
+- name: "[API] Allow management port 8081 from internal only"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "8081"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "API: Management port"
+
+- name: "[API] Allow PHP-FPM 9000 from localhost only"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "9000"
+    source: "127.0.0.1"
+    jump: ACCEPT
+    comment: "API: PHP-FPM localhost"
+
+- name: "[API] Allow VRRP protocol for keepalived (protocol 112)"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: "112"
+    source: "10.10.2.0/24"
+    jump: ACCEPT
+    comment: "API: VRRP keepalived"
+
+- name: "[API] Allow keepalived multicast"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: udp
+    destination: "224.0.0.0/8"
+    source: "10.10.2.0/24"
+    jump: ACCEPT
+    comment: "API: Keepalived multicast"

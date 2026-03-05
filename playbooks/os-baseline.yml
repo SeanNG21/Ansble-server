@@ -4,7 +4,7 @@
 # ============================================================
 
 - name: "OS Baseline - All Servers"
-  hosts: all_Sean
+  hosts: all_vitapay
   become: true
   gather_facts: true
   vars_files:

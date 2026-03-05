@@ -1,0 +1,13 @@
+---
+# ============================================================
+# Firewall Rules - Setup/Management Servers
+# Open: không cần port đặc biệt, chỉ SSH và internal access
+# ============================================================
+
+- name: "[Setup] Allow SSH from anywhere (management server)"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "{{ ssh_port }}"
+    jump: ACCEPT
+    comment: "Setup: SSH open wider for management"

@@ -1,6 +1,6 @@
 ---
 # ============================================================
-# SSH Hardening
+# SSH Hardening + Chuyển port sang 22122
 # ============================================================
 
 - name: Backup original sshd_config
@@ -10,7 +10,24 @@
     remote_src: true
     force: false
 
-- name: Configure sshd_config
+# ── Đảm bảo iptables đã cho phép port 22122 TRƯỚC khi restart SSH ──
+# Tránh bị lock out khi chuyển port
+- name: Pre-open port 22122 via iptables BEFORE changing SSH config
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "22122"
+    jump: ACCEPT
+    comment: "Pre-allow SSH new port 22122 - safety"
+  ignore_errors: true
+
+- name: Save iptables rule immediately (bảo vệ trước khi restart SSH)
+  ansible.builtin.command: netfilter-persistent save
+  changed_when: true
+  ignore_errors: true
+
+# ── Deploy sshd_config mới ──
+- name: Deploy hardened sshd_config with port 22122
   ansible.builtin.template:
     src: sshd_config.j2
     dest: /etc/ssh/sshd_config
@@ -20,22 +37,16 @@
     validate: "/usr/sbin/sshd -t -f %s"
   notify: Restart SSH
 
-- name: Disable root login
+# ── Cập nhật port trong ansible.cfg nếu cần ──
+- name: Update SSH port in various config files
   ansible.builtin.lineinfile:
     path: /etc/ssh/sshd_config
-    regexp: "^PermitRootLogin"
-    line: "PermitRootLogin no"
+    regexp: "^#?Port "
+    line: "Port {{ ssh_port }}"
     state: present
   notify: Restart SSH
 
-- name: Disable password authentication
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config
-    regexp: "^PasswordAuthentication"
-    line: "PasswordAuthentication no"
-    state: present
-  notify: Restart SSH
-
+# ── Xóa host keys yếu ──
 - name: Remove weak SSH host keys (DSA)
   ansible.builtin.file:
     path: "{{ item }}"
@@ -44,11 +55,16 @@
     - /etc/ssh/ssh_host_dsa_key
     - /etc/ssh/ssh_host_dsa_key.pub
 
-- name: Regenerate SSH host keys (strong only)
+- name: Regenerate strong SSH host keys if not exist
   ansible.builtin.command: "ssh-keygen -t {{ item.type }} -b {{ item.bits }} -f /etc/ssh/{{ item.file }} -N '' -q"
   args:
     creates: "/etc/ssh/{{ item.file }}"
   loop:
-    - { type: rsa, bits: 4096, file: ssh_host_rsa_key }
-    - { type: ed25519, bits: 256, file: ssh_host_ed25519_key }
+    - { type: rsa,     bits: 4096, file: ssh_host_rsa_key }
+    - { type: ed25519, bits: 256,  file: ssh_host_ed25519_key }
   notify: Restart SSH
+
+# ── Cập nhật ansible inventory port (chỉ trên control node) ──
+- name: Ensure ansible_port is configured for future connections
+  ansible.builtin.set_fact:
+    ansible_port: "{{ ssh_port }}"

@@ -1,0 +1,27 @@
+# Managed by Ansible - Logrotate for Vitapay API
+{{ app_log_dir }}/*.log {
+    daily
+    rotate 30
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 {{ app_user }} {{ app_group }}
+    sharedscripts
+    postrotate
+        supervisorctl signal USR1 vitapay:vitapay-api 2>/dev/null || true
+    endscript
+}
+
+/var/log/php7.4-fpm.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 www-data adm
+    postrotate
+        [ -f /var/run/php/php7.4-fpm.pid ] && kill -USR1 $(cat /var/run/php/php7.4-fpm.pid) || true
+    endscript
+}

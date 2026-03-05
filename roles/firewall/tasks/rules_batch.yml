@@ -1,0 +1,23 @@
+---
+# ============================================================
+# Firewall Rules - Batch Servers
+# Open: 8090 (batch app) - internal only
+# ============================================================
+
+- name: "[Batch] Allow batch app port 8090 from internal"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "8090"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "Batch: App port"
+
+- name: "[Batch] Allow batch management port 8091 from internal"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "8091"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "Batch: Management port"

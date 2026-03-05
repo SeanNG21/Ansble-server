@@ -1,0 +1,41 @@
+---
+# ============================================================
+# Firewall Rules - DB Servers (MariaDB Galera)
+# Open: 3306 (MySQL), 4444/4567/4568 (Galera) - internal only
+# ============================================================
+
+- name: "[DB] Allow MySQL port 3306 from internal"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "3306"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "DB: MySQL port"
+
+- name: "[DB] Allow Galera SST port 4444 from DB nodes only"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "4444"
+    source: "10.10.3.0/24"
+    jump: ACCEPT
+    comment: "DB: Galera SST"
+
+- name: "[DB] Allow Galera replication port 4567 from DB nodes only"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "4567"
+    source: "10.10.3.0/24"
+    jump: ACCEPT
+    comment: "DB: Galera replication"
+
+- name: "[DB] Allow Galera IST port 4568 from DB nodes only"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "4568"
+    source: "10.10.3.0/24"
+    jump: ACCEPT
+    comment: "DB: Galera IST"

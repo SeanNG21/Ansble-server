@@ -42,19 +42,19 @@ kafka_offsets_topic_replication_factor: 3
 
 # Topics to create after cluster is up
 kafka_topics:
-  - name: Sean.transactions
+  - name: vitapay.transactions
     partitions: 6
     replication_factor: 3
     retention_ms: 604800000
-  - name: Sean.notifications
+  - name: vitapay.notifications
     partitions: 3
     replication_factor: 3
     retention_ms: 86400000
-  - name: Sean.audit
+  - name: vitapay.audit
     partitions: 3
     replication_factor: 3
     retention_ms: 2592000000
-  - name: Sean.batch.jobs
+  - name: vitapay.batch.jobs
     partitions: 3
     replication_factor: 3
     retention_ms: 259200000

@@ -1,16 +1,16 @@
-# Managed by Ansible - Logrotate for Sean application logs
-/var/log/Sean/*.log {
+# Managed by Ansible - Logrotate for Vitapay application logs
+/var/log/vitapay/*.log {
     daily
     rotate 30
     compress
     delaycompress
     missingok
     notifempty
-    create 0640 Sean Sean
+    create 0640 vitapay vitapay
     sharedscripts
     postrotate
-        if [ -f /var/run/Sean.pid ]; then
-            kill -USR1 $(cat /var/run/Sean.pid) 2>/dev/null || true
+        if [ -f /var/run/vitapay.pid ]; then
+            kill -USR1 $(cat /var/run/vitapay.pid) 2>/dev/null || true
         fi
     endscript
 }

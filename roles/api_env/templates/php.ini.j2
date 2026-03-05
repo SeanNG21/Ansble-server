@@ -1,0 +1,63 @@
+; Managed by Ansible - PHP {{ php_version }} Configuration
+[PHP]
+engine = On
+short_open_tag = Off
+precision = 14
+output_buffering = 4096
+zlib.output_compression = Off
+implicit_flush = Off
+serialize_precision = -1
+disable_functions = exec,passthru,shell_exec,system,proc_open,popen,parse_ini_file,show_source
+disable_classes =
+zend.enable_gc = On
+expose_php = Off
+max_execution_time = 120
+max_input_time = 120
+memory_limit = 256M
+error_reporting = E_ALL & ~E_DEPRECATED & ~E_STRICT
+display_errors = Off
+display_startup_errors = Off
+log_errors = On
+log_errors_max_len = 1024
+ignore_repeated_errors = Off
+ignore_repeated_source = Off
+report_memleaks = On
+html_errors = Off
+variables_order = "GPCS"
+request_order = "GP"
+register_argc_argv = Off
+auto_globals_jit = On
+post_max_size = 50M
+auto_prepend_file =
+auto_append_file =
+default_mimetype = "text/html"
+default_charset = "UTF-8"
+doc_root =
+user_dir =
+enable_dl = Off
+file_uploads = On
+upload_max_filesize = 50M
+max_file_uploads = 20
+allow_url_fopen = On
+allow_url_include = Off
+default_socket_timeout = 60
+
+[Date]
+date.timezone = {{ timezone }}
+
+[Session]
+session.save_handler = redis
+session.save_path = "tcp://127.0.0.1:6379?auth={{ vault_redis_password }}"
+session.gc_maxlifetime = 1440
+session.cookie_httponly = On
+session.cookie_secure = On
+session.use_strict_mode = On
+
+[opcache]
+opcache.enable = 1
+opcache.enable_cli = 0
+opcache.memory_consumption = 128
+opcache.interned_strings_buffer = 8
+opcache.max_accelerated_files = 10000
+opcache.revalidate_freq = 2
+opcache.fast_shutdown = 1

@@ -1,0 +1,23 @@
+---
+# ============================================================
+# Firewall Rules - Redis Cluster + Sentinel
+# Open: 6379 (Redis), 26379 (Sentinel) - internal only
+# ============================================================
+
+- name: "[Redis] Allow Redis port 6379 from internal"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "6379"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "Redis: Main port"
+
+- name: "[Redis] Allow Redis Sentinel port 26379 from internal"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "26379"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "Redis: Sentinel port"

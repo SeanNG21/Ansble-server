@@ -1,0 +1,23 @@
+---
+# ============================================================
+# Firewall Rules - HAProxy
+# Open: 6380 (Redis frontend), 8404 (stats) - internal only
+# ============================================================
+
+- name: "[HAProxy] Allow Redis frontend port 6380 from internal"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "6380"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "HAProxy: Redis frontend"
+
+- name: "[HAProxy] Allow stats port 8404 from internal"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "8404"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "HAProxy: Stats page"

@@ -9,9 +9,34 @@
     name: nginx
     state: restarted
 
-- name: Restart Sean API
+- name: Restart PHP-FPM
   ansible.builtin.service:
-    name: Sean-api
+    name: php7.4-fpm
+    state: restarted
+
+- name: Reload Supervisor
+  ansible.builtin.service:
+    name: supervisor
+    state: reloaded
+
+- name: Restart Supervisor
+  ansible.builtin.service:
+    name: supervisor
+    state: restarted
+
+- name: Restart Redis
+  ansible.builtin.service:
+    name: redis-server
+    state: restarted
+
+- name: Restart Keepalived
+  ansible.builtin.service:
+    name: keepalived
+    state: restarted
+
+- name: Restart Vitapay API
+  ansible.builtin.supervisorctl:
+    name: vitapay
     state: restarted
   ignore_errors: true
 

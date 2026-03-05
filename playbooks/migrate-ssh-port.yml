@@ -1,0 +1,107 @@
+---
+# ============================================================
+# Migrate SSH Port: 22 → 22122
+# CHẠY PLAYBOOK NÀY ĐẦU TIÊN, TRƯỚC OS-BASELINE
+#
+# Workflow:
+#   1. Kết nối qua port 22 (cũ)
+#   2. Mở port 22122 trong iptables
+#   3. Cập nhật sshd_config sang port 22122
+#   4. Restart SSH
+#   5. Verify kết nối qua port 22122
+#
+# Usage:
+#   ansible-playbook playbooks/migrate-ssh-port.yml \
+#     -i inventories/prod \
+#     --extra-vars "ansible_port=22"   # kết nối qua port 22 lần đầu
+# ============================================================
+
+- name: "Step 1 - Connect via old port 22, migrate to 22122"
+  hosts: all_vitapay
+  become: true
+  gather_facts: false
+  vars:
+    ansible_port: 22   # override: dùng port 22 để kết nối lần đầu
+
+  tasks:
+    - name: Ensure iptables-persistent is installed
+      ansible.builtin.apt:
+        name:
+          - iptables
+          - iptables-persistent
+          - netfilter-persistent
+        state: present
+        update_cache: true
+
+    - name: "Pre-open port 22122 BEFORE changing sshd"
+      ansible.builtin.iptables:
+        chain: INPUT
+        protocol: tcp
+        destination_port: "22122"
+        jump: ACCEPT
+        comment: "New SSH port 22122"
+
+    - name: Save iptables NOW (bảo vệ trước restart SSH)
+      ansible.builtin.command: netfilter-persistent save
+      changed_when: true
+
+    - name: Update SSH port in sshd_config
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: "^#?Port "
+        line: "Port 22122"
+        state: present
+
+    - name: Ensure PermitRootLogin is disabled
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: "^#?PermitRootLogin"
+        line: "PermitRootLogin no"
+        state: present
+
+    - name: Validate sshd config before restart
+      ansible.builtin.command: sshd -t
+      changed_when: false
+
+    - name: Restart SSH service
+      ansible.builtin.service:
+        name: sshd
+        state: restarted
+      async: 1
+      poll: 0
+
+    - name: Wait 5 seconds for SSH to restart
+      ansible.builtin.pause:
+        seconds: 5
+
+- name: "Step 2 - Verify connection via new port 22122"
+  hosts: all_vitapay
+  become: true
+  gather_facts: false
+  vars:
+    ansible_port: 22122   # kết nối qua port mới
+
+  tasks:
+    - name: Verify SSH on port 22122 works
+      ansible.builtin.ping:
+
+    - name: Verify sshd is listening on 22122
+      ansible.builtin.shell: ss -tlnp | grep 22122
+      register: ssh_port_check
+      changed_when: false
+
+    - name: Print SSH port status
+      ansible.builtin.debug:
+        msg: "✅ SSH migrated to port 22122 on {{ inventory_hostname }}: {{ ssh_port_check.stdout }}"
+
+    - name: Block old port 22 via iptables (sau khi confirm port mới OK)
+      ansible.builtin.iptables:
+        chain: INPUT
+        protocol: tcp
+        destination_port: "22"
+        jump: DROP
+        comment: "Block old SSH port 22"
+
+    - name: Save final iptables rules
+      ansible.builtin.command: netfilter-persistent save
+      changed_when: true

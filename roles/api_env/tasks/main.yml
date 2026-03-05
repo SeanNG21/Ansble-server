@@ -1,47 +1,132 @@
 ---
 # ============================================================
 # API Environment Role
+# Packages: nginx, openjdk-17, php7.4+extensions,
+#           supervisor, redis-server, mariadb, keepalived
 # ============================================================
 
-- name: Install Java 17
+- name: "[API] Update apt cache"
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: "[API] Install software-properties-common"
+  ansible.builtin.apt:
+    name: software-properties-common
+    state: present
+
+# ── PHP 7.4 repository ──────────────────────────────────────
+- name: "[API] Add ondrej/php PPA for PHP 7.4"
+  ansible.builtin.apt_repository:
+    repo: ppa:ondrej/php
+    state: present
+    update_cache: true
+
+- name: "[API] Update apt cache after adding PHP PPA"
+  ansible.builtin.apt:
+    update_cache: true
+
+# ── Java 17 ─────────────────────────────────────────────────
+- name: "[API] Install OpenJDK 17"
   ansible.builtin.apt:
     name:
       - openjdk-17-jdk
       - openjdk-17-jre
     state: present
-    update_cache: true
 
-- name: Set JAVA_HOME system-wide
+- name: "[API] Set JAVA_HOME system-wide"
   ansible.builtin.copy:
     content: |
-      JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-      PATH=$JAVA_HOME/bin:$PATH
+      export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+      export PATH=$JAVA_HOME/bin:$PATH
     dest: /etc/profile.d/java.sh
     mode: "0644"
 
-- name: Install Nginx
+# ── Nginx ────────────────────────────────────────────────────
+- name: "[API] Install Nginx"
   ansible.builtin.apt:
     name:
       - nginx
       - nginx-extras
     state: present
 
-- name: Install other API packages
+# ── PHP 7.4 + extensions ─────────────────────────────────────
+- name: "[API] Install PHP 7.4 and required extensions"
   ansible.builtin.apt:
-    name: "{{ api_packages }}"
+    name: "{{ php_packages }}"
+    state: present
+    update_cache: false
+
+# ── Redis server (local cache) ───────────────────────────────
+- name: "[API] Install Redis server (local)"
+  ansible.builtin.apt:
+    name: redis-server
     state: present
 
-- name: Create application user
+# ── MariaDB client ───────────────────────────────────────────
+- name: "[API] Install MariaDB client"
+  ansible.builtin.apt:
+    name:
+      - mariadb-client
+      - python3-pymysql
+    state: present
+
+# ── Supervisor ───────────────────────────────────────────────
+- name: "[API] Install Supervisor"
+  ansible.builtin.apt:
+    name: supervisor
+    state: present
+
+# ── Keepalived ───────────────────────────────────────────────
+- name: "[API] Install Keepalived"
+  ansible.builtin.apt:
+    name: keepalived
+    state: present
+
+# ── Enable & start services ──────────────────────────────────
+- name: "[API] Enable all API services on boot"
+  ansible.builtin.service:
+    name: "{{ item }}"
+    enabled: true
+  loop:
+    - nginx
+    - php7.4-fpm
+    - supervisor
+    - redis-server
+    - keepalived
+
+- name: "[API] Start / restart all API services"
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: restarted
+  loop:
+    - nginx
+    - php7.4-fpm
+    - supervisor
+    - redis-server
+
+# Keepalived start sau khi config
+- name: "[API] Start keepalived"
+  ansible.builtin.service:
+    name: keepalived
+    state: started
+
+# ── Application user & directories ──────────────────────────
+- name: "[API] Create vitapay app group"
+  ansible.builtin.group:
+    name: "{{ app_group }}"
+    state: present
+
+- name: "[API] Create vitapay app user"
   ansible.builtin.user:
     name: "{{ app_user }}"
     group: "{{ app_group }}"
     shell: /bin/bash
     create_home: true
     home: "/home/{{ app_user }}"
-    system: false
     state: present
 
-- name: Create application directories
+- name: "[API] Create application directories"
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
@@ -56,77 +141,129 @@
     - "{{ app_dir }}/shared"
     - "{{ app_dir }}/current"
 
-- name: Configure Nginx (main config)
+# ── PHP-FPM configuration ────────────────────────────────────
+- name: "[API] Configure PHP 7.4 FPM pool for vitapay"
   ansible.builtin.template:
-    src: nginx.conf.j2
-    dest: /etc/nginx/nginx.conf
+    src: php-fpm-vitapay.conf.j2
+    dest: "/etc/php/7.4/fpm/pool.d/vitapay.conf"
     mode: "0644"
-    validate: "nginx -t -c %s"
-  notify: Reload Nginx
+  notify: Restart PHP-FPM
 
-- name: Configure Nginx virtual host for API
+- name: "[API] Configure PHP 7.4 cli settings"
+  ansible.builtin.template:
+    src: php.ini.j2
+    dest: /etc/php/7.4/cli/php.ini
+    mode: "0644"
+
+- name: "[API] Configure PHP 7.4 FPM settings"
+  ansible.builtin.template:
+    src: php.ini.j2
+    dest: /etc/php/7.4/fpm/php.ini
+    mode: "0644"
+  notify: Restart PHP-FPM
+
+# ── Nginx configuration ──────────────────────────────────────
+- name: "[API] Configure Nginx virtual host for API"
   ansible.builtin.template:
     src: nginx-api.conf.j2
-    dest: /etc/nginx/sites-available/Sean-api
+    dest: /etc/nginx/sites-available/vitapay-api
     mode: "0644"
   notify: Reload Nginx
 
-- name: Enable Nginx API site
+- name: "[API] Enable Nginx API site"
   ansible.builtin.file:
-    src: /etc/nginx/sites-available/Sean-api
-    dest: /etc/nginx/sites-enabled/Sean-api
+    src: /etc/nginx/sites-available/vitapay-api
+    dest: /etc/nginx/sites-enabled/vitapay-api
     state: link
   notify: Reload Nginx
 
-- name: Remove Nginx default site
+- name: "[API] Remove Nginx default site"
   ansible.builtin.file:
     path: /etc/nginx/sites-enabled/default
     state: absent
   notify: Reload Nginx
 
-- name: Deploy application systemd service
+# ── Supervisor configuration ─────────────────────────────────
+- name: "[API] Configure Supervisor for vitapay app"
   ansible.builtin.template:
-    src: Sean-api.service.j2
-    dest: /etc/systemd/system/Sean-api.service
+    src: supervisor-vitapay.conf.j2
+    dest: /etc/supervisor/conf.d/vitapay.conf
+    mode: "0644"
+  notify: Reload Supervisor
+
+# ── Keepalived configuration ─────────────────────────────────
+- name: "[API] Configure Keepalived (MASTER on node1, BACKUP on node2)"
+  ansible.builtin.template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    mode: "0644"
+  notify: Restart Keepalived
+
+# ── Redis local config (local cache only, không phải cluster) ─
+- name: "[API] Configure local Redis (bind localhost only)"
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    state: present
+  loop:
+    - { regexp: "^bind ", line: "bind 127.0.0.1 ::1" }
+    - { regexp: "^# requirepass", line: "requirepass {{ vault_redis_password }}" }
+    - { regexp: "^requirepass", line: "requirepass {{ vault_redis_password }}" }
+    - { regexp: "^protected-mode", line: "protected-mode yes" }
+    - { regexp: "^maxmemory ", line: "maxmemory 512mb" }
+    - { regexp: "^maxmemory-policy", line: "maxmemory-policy allkeys-lru" }
+  notify: Restart Redis
+  no_log: true
+
+# ── Java app systemd service ─────────────────────────────────
+- name: "[API] Deploy Vitapay API systemd service"
+  ansible.builtin.template:
+    src: vitapay-api.service.j2
+    dest: /etc/systemd/system/vitapay-api.service
     mode: "0644"
   notify: Reload Systemd
 
-- name: Configure application properties template
+# ── Application properties ───────────────────────────────────
+- name: "[API] Deploy application properties"
   ansible.builtin.template:
     src: application.properties.j2
     dest: "{{ app_config_dir }}/application.properties"
     owner: "{{ app_user }}"
     group: "{{ app_group }}"
     mode: "0640"
-  notify: Restart Sean API
+  notify: Restart Vitapay API
+  no_log: true
 
-- name: Configure JVM options
-  ansible.builtin.template:
-    src: jvm.options.j2
-    dest: "{{ app_config_dir }}/jvm.options"
-    owner: "{{ app_user }}"
-    group: "{{ app_group }}"
-    mode: "0640"
-
-- name: Start and enable Nginx
-  ansible.builtin.service:
-    name: nginx
-    state: started
-    enabled: true
-
-- name: Configure logrotate for API
+# ── Logrotate ────────────────────────────────────────────────
+- name: "[API] Configure logrotate for API logs"
   ansible.builtin.template:
     src: logrotate-api.j2
-    dest: /etc/logrotate.d/Sean-api
+    dest: /etc/logrotate.d/vitapay-api
     mode: "0644"
 
-- name: Open API firewall ports
-  ansible.builtin.iptables:
-    chain: INPUT
-    protocol: tcp
-    destination_port: "{{ item.port }}"
-    source: "{{ item.src | default('0.0.0.0/0') }}"
-    jump: ACCEPT
-    comment: "API {{ item.desc }}"
-  loop: "{{ api_allowed_ports }}"
-  notify: Save iptables
+# ── Version check ────────────────────────────────────────────
+- name: "[API] Check Java version"
+  ansible.builtin.command: java -version
+  register: java_ver
+  changed_when: false
+
+- name: "[API] Check PHP version"
+  ansible.builtin.command: php7.4 -v
+  register: php_ver
+  changed_when: false
+
+- name: "[API] Check service status"
+  ansible.builtin.command: >
+    systemctl status supervisor nginx php7.4-fpm redis-server keepalived --no-pager
+  register: svc_status
+  changed_when: false
+  ignore_errors: true
+
+- name: "[API] Print versions and service status"
+  ansible.builtin.debug:
+    msg:
+      - "=== Vitapay API Server Setup Complete ==="
+      - "Java: {{ java_ver.stderr | regex_search('version \"(.+?)\"', '\\1') | first | default('unknown') }}"
+      - "PHP: {{ php_ver.stdout_lines[0] | default('unknown') }}"
+      - "Services: nginx, php7.4-fpm, supervisor, redis-server, keepalived"

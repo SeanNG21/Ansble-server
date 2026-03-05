@@ -20,10 +20,10 @@
     dest: /etc/logrotate.d/rsyslog
     mode: "0644"
 
-- name: Configure logrotate for Sean apps
+- name: Configure logrotate for vitapay apps
   ansible.builtin.template:
-    src: logrotate-Sean.j2
-    dest: /etc/logrotate.d/Sean
+    src: logrotate-vitapay.j2
+    dest: /etc/logrotate.d/vitapay
     mode: "0644"
 
 - name: Ensure logrotate runs daily via cron

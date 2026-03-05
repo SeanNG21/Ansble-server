@@ -11,7 +11,7 @@ mariadb_log_dir: /var/log/mysql
 mariadb_pid_file: /run/mysqld/mysqld.pid
 
 # Galera settings
-galera_cluster_name: Sean_galera_cluster
+galera_cluster_name: vitapay_galera_cluster
 galera_cluster_nodes:
   - 10.10.3.11
   - 10.10.3.12
@@ -25,25 +25,25 @@ mariadb_root_password: "{{ vault_mariadb_root_password }}"
 
 # Application databases
 mariadb_databases:
-  - name: Sean_core
+  - name: vitapay_core
     collation: utf8mb4_unicode_ci
     encoding: utf8mb4
-  - name: Sean_portal
+  - name: vitapay_portal
     collation: utf8mb4_unicode_ci
     encoding: utf8mb4
-  - name: Sean_batch
+  - name: vitapay_batch
     collation: utf8mb4_unicode_ci
     encoding: utf8mb4
 
 mariadb_users:
-  - name: Sean_app
+  - name: vitapay_app
     host: "10.10.%"
     password: "{{ vault_mariadb_app_password }}"
-    priv: "Sean_core.*:ALL/Sean_portal.*:ALL/Sean_batch.*:ALL"
-  - name: Sean_readonly
+    priv: "vitapay_core.*:ALL/vitapay_portal.*:ALL/vitapay_batch.*:ALL"
+  - name: vitapay_readonly
     host: "10.10.%"
     password: "{{ vault_mariadb_readonly_password }}"
-    priv: "Sean_core.*:SELECT/Sean_portal.*:SELECT/Sean_batch.*:SELECT"
+    priv: "vitapay_core.*:SELECT/vitapay_portal.*:SELECT/vitapay_batch.*:SELECT"
   - name: sstuser
     host: "localhost"
     password: "{{ vault_galera_sst_password }}"

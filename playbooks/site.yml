@@ -1,14 +1,21 @@
 ---
 # ============================================================
-# Sean Infrastructure - Master Playbook
+# Vitapay Infrastructure - Master Playbook
 # ============================================================
-# Usage:
-#   Full deploy:  ansible-playbook playbooks/site.yml
-#   Tag-based:    ansible-playbook playbooks/site.yml --tags kafka
-#   Limit host:   ansible-playbook playbooks/site.yml --limit db_servers
+# THỨ TỰ DEPLOY:
+#   1. migrate-ssh-port.yml  (lần đầu - chạy với port 22)
+#   2. os-baseline.yml       (users, packages, sysctl, firewall)
+#   3. setup-servers.yml
+#   4. zookeeper.yml
+#   5. kafka.yml
+#   6. mariadb.yml
+#   7. redis.yml
+#   8. haproxy.yml
+#   9. api-env.yml
+#  10. portal-env.yml
 # ============================================================
 
-- name: "Import OS Baseline"
+- name: "Import OS Baseline (users, packages, sysctl, firewall, fail2ban, clamav)"
   import_playbook: os-baseline.yml
   tags: [baseline, common]
 

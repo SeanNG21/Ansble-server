@@ -1,6 +1,9 @@
 ---
 # ============================================================
 # Firewall (iptables) Role
+# - Port SSH: 22122 (chuyển từ 22)
+# - Chỉ mở ports tương ứng từng loại server
+# - Đóng tất cả ports còn lại (default DROP)
 # ============================================================
 
 - name: Install iptables packages
@@ -11,7 +14,26 @@
       - netfilter-persistent
     state: present
 
-- name: Allow established connections (INPUT)
+# ── Flush rules hiện tại (bắt đầu sạch) ────────────────────
+- name: Flush all existing INPUT rules
+  ansible.builtin.iptables:
+    chain: INPUT
+    flush: true
+
+- name: Flush all existing FORWARD rules
+  ansible.builtin.iptables:
+    chain: FORWARD
+    flush: true
+
+# ── Rules cơ bản (áp dụng MỌI server) ──────────────────────
+- name: Allow loopback interface
+  ansible.builtin.iptables:
+    chain: INPUT
+    in_interface: lo
+    jump: ACCEPT
+    comment: "Allow loopback"
+
+- name: Allow established and related connections
   ansible.builtin.iptables:
     chain: INPUT
     ctstate:
@@ -20,40 +42,80 @@
     jump: ACCEPT
     comment: "Allow established connections"
 
-- name: Allow loopback interface
+- name: Allow ICMP ping (from internal network only)
   ansible.builtin.iptables:
     chain: INPUT
-    in_interface: lo
+    protocol: icmp
+    icmp_type: echo-request
+    source: "10.0.0.0/8"
     jump: ACCEPT
-    comment: "Allow loopback"
+    comment: "Allow ICMP from internal"
 
-- name: Allow SSH from management networks
+# ── SSH port 22122 - tất cả servers ─────────────────────────
+- name: Allow SSH on new port 22122 from management network
   ansible.builtin.iptables:
     chain: INPUT
     protocol: tcp
     destination_port: "{{ ssh_port }}"
     source: "{{ item }}"
     jump: ACCEPT
-    comment: "Allow SSH from mgmt"
-  loop: "{{ firewall_ssh_allowed_networks | default(['10.10.0.0/16']) }}"
+    comment: "Allow SSH port {{ ssh_port }}"
+  loop: "{{ firewall_ssh_allowed_networks | default(['10.10.0.0/16', '10.20.0.0/16']) }}"
 
-- name: Allow ICMP ping
+# ── Node Exporter monitoring (từ monitoring server) ──────────
+- name: Allow node_exporter metrics port
   ansible.builtin.iptables:
     chain: INPUT
-    protocol: icmp
-    icmp_type: echo-request
+    protocol: tcp
+    destination_port: "9100"
+    source: "10.10.0.0/16"
     jump: ACCEPT
-    comment: "Allow ICMP ping"
+    comment: "Node exporter monitoring"
 
-- name: Apply role-specific firewall rules
-  ansible.builtin.include_tasks: "{{ item }}"
-  with_first_found:
-    - files:
-        - "rules_{{ group_names | join('_') }}.yml"
-        - "rules_default.yml"
-      paths:
-        - tasks
+# ── Per-server-group rules ──────────────────────────────────
+- name: Apply API server firewall rules
+  ansible.builtin.include_tasks: rules_api.yml
+  when: "'api_servers' in group_names or 'portal_servers' in group_names"
 
+- name: Apply DB server firewall rules
+  ansible.builtin.include_tasks: rules_db.yml
+  when: "'db_servers' in group_names"
+
+- name: Apply Zookeeper firewall rules
+  ansible.builtin.include_tasks: rules_zookeeper.yml
+  when: "'zookeeper_servers' in group_names"
+
+- name: Apply Kafka firewall rules
+  ansible.builtin.include_tasks: rules_kafka.yml
+  when: "'kafka_servers' in group_names"
+
+- name: Apply Redis firewall rules
+  ansible.builtin.include_tasks: rules_redis.yml
+  when: "'redis_servers' in group_names or 'redis_sentinel' in group_names"
+
+- name: Apply HAProxy firewall rules
+  ansible.builtin.include_tasks: rules_haproxy.yml
+  when: "'haproxy_servers' in group_names"
+
+- name: Apply Batch server firewall rules
+  ansible.builtin.include_tasks: rules_batch.yml
+  when: "'batch_servers' in group_names"
+
+- name: Apply Setup server firewall rules
+  ansible.builtin.include_tasks: rules_setup.yml
+  when: "'setup_servers' in group_names"
+
+# ── Log dropped packets trước khi DROP ──────────────────────
+- name: Log dropped INPUT packets
+  ansible.builtin.iptables:
+    chain: INPUT
+    limit: "5/min"
+    jump: LOG
+    log_prefix: "[IPTABLES DROP INPUT] "
+    log_level: "4"
+    comment: "Log dropped packets"
+
+# ── Default policies: DROP tất cả còn lại ───────────────────
 - name: Set default INPUT policy to DROP
   ansible.builtin.iptables:
     chain: INPUT
@@ -69,7 +131,8 @@
     chain: OUTPUT
     policy: ACCEPT
 
-- name: Save iptables rules (IPv4)
+# ── Lưu rules vĩnh viễn ─────────────────────────────────────
+- name: Save iptables rules persistently
   ansible.builtin.command: netfilter-persistent save
   changed_when: true
 
@@ -78,3 +141,13 @@
     name: netfilter-persistent
     state: started
     enabled: true
+
+# ── Print summary ────────────────────────────────────────────
+- name: List active iptables rules
+  ansible.builtin.command: iptables -L INPUT -n --line-numbers
+  register: iptables_list
+  changed_when: false
+
+- name: Show firewall rules
+  ansible.builtin.debug:
+    msg: "{{ iptables_list.stdout_lines }}"

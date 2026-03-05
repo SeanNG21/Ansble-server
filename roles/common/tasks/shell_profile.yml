@@ -3,10 +3,10 @@
 # Shell Profile & Bashrc Configuration
 # ============================================================
 
-- name: Deploy global /etc/profile.d/Sean.sh
+- name: Deploy global /etc/profile.d/vitapay.sh
   ansible.builtin.template:
-    src: Sean-profile.sh.j2
-    dest: /etc/profile.d/Sean.sh
+    src: vitapay-profile.sh.j2
+    dest: /etc/profile.d/vitapay.sh
     owner: root
     group: root
     mode: "0644"
@@ -14,7 +14,7 @@
 - name: Deploy global /etc/bash.bashrc additions
   ansible.builtin.blockinfile:
     path: /etc/bash.bashrc
-    marker: "# {mark} Sean MANAGED BLOCK"
+    marker: "# {mark} VITAPAY MANAGED BLOCK"
     block: |
       # History settings
       export HISTSIZE=10000

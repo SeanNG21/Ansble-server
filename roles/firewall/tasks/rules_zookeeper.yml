@@ -1,0 +1,41 @@
+---
+# ============================================================
+# Firewall Rules - Zookeeper Cluster
+# Open: 2181 (client), 2888 (leader), 3888 (election) - internal only
+# ============================================================
+
+- name: "[ZK] Allow Zookeeper client port 2181 from internal"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "2181"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "ZK: Client port"
+
+- name: "[ZK] Allow Zookeeper leader port 2888 from ZK nodes only"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "2888"
+    source: "10.10.3.0/24"
+    jump: ACCEPT
+    comment: "ZK: Leader port"
+
+- name: "[ZK] Allow Zookeeper election port 3888 from ZK nodes only"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "3888"
+    source: "10.10.3.0/24"
+    jump: ACCEPT
+    comment: "ZK: Election port"
+
+- name: "[ZK] Allow Zookeeper admin server port 8080 from internal"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "8080"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "ZK: Admin server"

@@ -1,24 +1,46 @@
 ---
 # ============================================================
-# Vault Variables - ENCRYPT THIS FILE with ansible-vault
-# ansible-vault encrypt group_vars/vault.yml
+# Vault Variables - ENCRYPT THIS FILE với ansible-vault
+#
+#   ansible-vault encrypt group_vars/vault.yml
+#   ansible-playbook playbooks/site.yml --ask-vault-pass
 # ============================================================
 
-# MariaDB passwords
-vault_mariadb_root_password: "ChangeMe_Root@2024!"
-vault_mariadb_app_password: "ChangeMe_App@2024!"
-vault_mariadb_readonly_password: "ChangeMe_RO@2024!"
-vault_galera_sst_password: "ChangeMe_SST@2024!"
+# ── Admin Users - password chung: Vitapay@2024! ──────────────
+# Mỗi user dùng salt khác nhau nên hash khác nhau (bảo mật hơn)
+# Đổi password sau lần deploy đầu tiên: passwd hungnv
 
-# Redis password
+vault_user_hungnv_password:      "Vitapay@2024!"
+vault_user_hungnv_password_hash: "$6$F0BqhpfoizjMzsan$Gzo.SDuRuk0eYME8rxaaa7kno6am/UfMk/isxOsPsukSWAMoSuy3JSjWwGk4Gkbn.1OQR7USnb1hFwn005qZL1"
+
+vault_user_hunghv_password:      "Vitapay@2024!"
+vault_user_hunghv_password_hash: "$6$d0kZAtC1.K1bEW6L$0r5wd9dfBuKQ9SmlY/wPUG9iUWmJMMIIvCHSBbABJ6n4T.gKQS464jkH0uC8Xn6NhRTHJk38qYwZCgOrFwdSI1"
+
+vault_user_hieudd_password:      "Vitapay@2024!"
+vault_user_hieudd_password_hash: "$6$NYMJynLwJrTV1zyx$t5btx9558TWhrbQFpdVquKqmjzNIZfVUV50PYErNlZRl9kSJGpQDcHKNp0lfngXZpQPzG.BdEhQ/JYJPDLQnb."
+
+# ── QUAN TRỌNG: Đổi password sau lần deploy đầu ──────────────
+# Trên mỗi server, login và chạy: passwd hungnv / passwd hunghv / passwd hieudd
+# Hoặc dùng playbook: ansible-playbook playbooks/rotate-passwords.yml
+
+# ── MariaDB passwords ────────────────────────────────────────
+vault_mariadb_root_password:     "ChangeMe_Root@2024!"
+vault_mariadb_app_password:      "ChangeMe_App@2024!"
+vault_mariadb_readonly_password: "ChangeMe_RO@2024!"
+vault_galera_sst_password:       "ChangeMe_SST@2024!"
+
+# ── Redis password ───────────────────────────────────────────
 vault_redis_password: "ChangeMe_Redis@2024!"
 
-# HAProxy stats
+# ── HAProxy stats ────────────────────────────────────────────
 vault_haproxy_stats_password: "ChangeMe_Stats@2024!"
 
-# Kafka SASL (if enabled)
+# ── Keepalived auth ──────────────────────────────────────────
+vault_keepalived_auth_pass: "ChangeMe_VRRP@2024!"
+
+# ── Kafka SASL ───────────────────────────────────────────────
 vault_kafka_sasl_password: "ChangeMe_Kafka@2024!"
 
-# Application secrets
+# ── Application secrets ──────────────────────────────────────
 vault_app_db_password: "ChangeMe_AppDB@2024!"
-vault_app_jwt_secret: "ChangeMe_JWT_Secret_Key_Very_Long@2024!"
+vault_app_jwt_secret:  "ChangeMe_JWT_Secret_Very_Long_Key_Vitapay@2024!"

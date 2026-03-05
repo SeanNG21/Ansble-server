@@ -1,5 +1,5 @@
 # ============================================================
-# Sean HCI Infrastructure - Production Inventory
+# Vitapay HCI Infrastructure - Production Inventory
 # ============================================================
 
 # ── Setup / Management Servers ──────────────────────────────
@@ -63,30 +63,31 @@ haproxy1    ansible_host=10.10.5.21
 haproxy2    ansible_host=10.10.5.22
 
 # ── Group Aggregation ────────────────────────────────────────
-[Sean_app:children]
+[vitapay_app:children]
 portal_servers
 api_servers
 batch_servers
 
-[Sean_data:children]
+[vitapay_data:children]
 db_servers
 redis_servers
 haproxy_servers
 
-[Sean_middleware:children]
+[vitapay_middleware:children]
 zookeeper_servers
 kafka_servers
 
-[all_Sean:children]
+[all_vitapay:children]
 setup_servers
-Sean_app
-Sean_data
-Sean_middleware
+vitapay_app
+vitapay_data
+vitapay_middleware
 
 # ── Global Variables ──────────────────────────────────────────
 [all:vars]
 ansible_user=ansible
-ansible_ssh_private_key_file=~/.ssh/Sean_ansible_rsa
+ansible_ssh_private_key_file=~/.ssh/vitapay_ansible_rsa
 ansible_python_interpreter=/usr/bin/python3
+ansible_port=22122
 timezone=Asia/Ho_Chi_Minh
 ntp_servers=["time1.google.com", "time2.google.com"]

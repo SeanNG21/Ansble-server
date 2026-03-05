@@ -1,5 +1,5 @@
 # Managed by Ansible - roles/haproxy/templates/haproxy.cfg.j2
-# HAProxy Configuration for Sean
+# HAProxy Configuration for Vitapay
 
 global
     log /dev/log local0
@@ -34,7 +34,7 @@ listen stats
     mode http
     stats enable
     stats uri /stats
-    stats realm "Sean HAProxy Stats"
+    stats realm "Vitapay HAProxy Stats"
     stats auth {{ haproxy_redis_stats_user }}:{{ haproxy_redis_stats_password }}
     stats refresh 10s
     stats show-node

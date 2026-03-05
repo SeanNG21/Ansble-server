@@ -1,5 +1,5 @@
 # ============================================================
-# Sean HCI Infrastructure - Staging Inventory
+# Vitapay HCI Infrastructure - Staging Inventory
 # ============================================================
 
 [setup_servers]
@@ -45,29 +45,30 @@ redis2-stg      ansible_host=10.20.5.12
 [haproxy_servers]
 haproxy1-stg    ansible_host=10.20.5.21
 
-[Sean_app:children]
+[vitapay_app:children]
 portal_servers
 api_servers
 batch_servers
 
-[Sean_data:children]
+[vitapay_data:children]
 db_servers
 redis_servers
 haproxy_servers
 
-[Sean_middleware:children]
+[vitapay_middleware:children]
 zookeeper_servers
 kafka_servers
 
-[all_Sean:children]
+[all_vitapay:children]
 setup_servers
-Sean_app
-Sean_data
-Sean_middleware
+vitapay_app
+vitapay_data
+vitapay_middleware
 
 [all:vars]
 ansible_user=ansible
-ansible_ssh_private_key_file=~/.ssh/Sean_ansible_rsa
+ansible_ssh_private_key_file=~/.ssh/vitapay_ansible_rsa
 ansible_python_interpreter=/usr/bin/python3
+ansible_port=22122
 timezone=Asia/Ho_Chi_Minh
 environment=staging

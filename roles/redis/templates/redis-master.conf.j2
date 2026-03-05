@@ -1,5 +1,5 @@
 # Managed by Ansible - roles/redis/templates/redis-master.conf.j2
-# Redis Master Configuration for Sean
+# Redis Master Configuration for Vitapay
 
 # Network
 bind {{ ansible_default_ipv4.address }} 127.0.0.1
@@ -51,7 +51,7 @@ slowlog-max-len 128
 rename-command FLUSHALL ""
 rename-command FLUSHDB ""
 rename-command DEBUG ""
-rename-command CONFIG "Sean_CONFIG_{{ 9999 | random }}"
+rename-command CONFIG "VITAPAY_CONFIG_{{ 9999 | random }}"
 
 # Latency
 latency-monitor-threshold 100

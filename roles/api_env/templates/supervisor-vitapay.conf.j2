@@ -1,0 +1,47 @@
+; Managed by Ansible - Supervisor config for Vitapay
+[program:vitapay-api]
+command=/usr/bin/java
+    -Xms{{ java_heap_min }}
+    -Xmx{{ java_heap_max }}
+    {{ java_opts }}
+    -jar {{ app_dir }}/current/vitapay-api.jar
+    --server.port={{ app_port }}
+    --spring.config.location={{ app_config_dir }}/application.properties
+directory={{ app_dir }}/current
+user={{ app_user }}
+autostart=true
+autorestart=true
+startsecs=30
+startretries=3
+stopwaitsecs=30
+killasgroup=true
+stopasgroup=true
+stderr_logfile={{ app_log_dir }}/supervisor-vitapay-err.log
+stdout_logfile={{ app_log_dir }}/supervisor-vitapay.log
+stderr_logfile_maxbytes=50MB
+stdout_logfile_maxbytes=50MB
+stderr_logfile_backups=5
+stdout_logfile_backups=5
+environment=
+    JAVA_HOME="/usr/lib/jvm/java-17-openjdk-amd64",
+    SPRING_PROFILES_ACTIVE="{{ env }}",
+    APP_ENV="{{ env }}"
+
+[program:vitapay-worker]
+command=/usr/bin/java
+    -Xms256m
+    -Xmx1g
+    -jar {{ app_dir }}/current/vitapay-worker.jar
+    --spring.config.location={{ app_config_dir }}/application.properties
+directory={{ app_dir }}/current
+user={{ app_user }}
+autostart=true
+autorestart=true
+startsecs=30
+startretries=3
+stopwaitsecs=30
+stderr_logfile={{ app_log_dir }}/supervisor-worker-err.log
+stdout_logfile={{ app_log_dir }}/supervisor-worker.log
+
+[group:vitapay]
+programs=vitapay-api,vitapay-worker

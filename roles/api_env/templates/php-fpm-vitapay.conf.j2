@@ -1,0 +1,30 @@
+; Managed by Ansible - PHP-FPM Pool for Vitapay
+[vitapay]
+user  = {{ app_user }}
+group = {{ app_group }}
+
+listen = 127.0.0.1:{{ php_fpm_port }}
+listen.owner = {{ app_user }}
+listen.group = {{ app_group }}
+listen.mode  = 0660
+
+pm = dynamic
+pm.max_children      = 50
+pm.start_servers     = 10
+pm.min_spare_servers = 5
+pm.max_spare_servers = 20
+pm.max_requests      = 500
+
+; Logging
+php_flag[display_errors] = off
+php_admin_value[error_log] = {{ app_log_dir }}/php-fpm-error.log
+php_admin_flag[log_errors] = on
+
+; Timeouts
+request_terminate_timeout = 120s
+request_slowlog_timeout   = 5s
+slowlog = {{ app_log_dir }}/php-fpm-slow.log
+
+; Env
+env[APP_ENV]  = {{ env }}
+env[APP_ROOT] = {{ app_dir }}/current

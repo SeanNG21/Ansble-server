@@ -1,0 +1,48 @@
+# Managed by Ansible - Keepalived for Vitapay API HA
+# VIP: {{ keepalived_vip }}
+# Node1 (api1): MASTER  - priority {{ keepalived_priority_node1 }}
+# Node2 (api2): BACKUP  - priority {{ keepalived_priority_node2 }}
+
+global_defs {
+    router_id {{ inventory_hostname }}
+    script_user root
+    enable_script_security
+}
+
+vrrp_script check_nginx {
+    script "/usr/lib/nagios/plugins/check_http -H 127.0.0.1 -p 80 -u /health"
+    interval 3
+    weight -20
+    fall 3
+    rise 2
+}
+
+vrrp_instance VITAPAY_API {
+    # node_id=1 là api1 -> MASTER; node_id=2 là api2 -> BACKUP
+    state {% if node_id is defined and node_id == 1 %}MASTER{% else %}BACKUP{% endif %}
+
+    interface {{ keepalived_interface }}
+    virtual_router_id {{ keepalived_router_id }}
+
+    priority {% if node_id is defined and node_id == 1 %}{{ keepalived_priority_node1 }}{% else %}{{ keepalived_priority_node2 }}{% endif %}
+
+    advert_int 1
+    preempt_delay 5
+
+    authentication {
+        auth_type PASS
+        auth_pass {{ keepalived_auth_pass }}
+    }
+
+    virtual_ipaddress {
+        {{ keepalived_vip }}/24 dev {{ keepalived_interface }}
+    }
+
+    track_script {
+        check_nginx
+    }
+
+    notify_master   "/etc/keepalived/notify.sh MASTER"
+    notify_backup   "/etc/keepalived/notify.sh BACKUP"
+    notify_fault    "/etc/keepalived/notify.sh FAULT"
+}

@@ -1,0 +1,23 @@
+---
+# ============================================================
+# Firewall Rules - Kafka Cluster
+# Open: 9092 (broker), 9999 (JMX) - internal only
+# ============================================================
+
+- name: "[Kafka] Allow Kafka broker port 9092 from internal"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "9092"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "Kafka: Broker port"
+
+- name: "[Kafka] Allow Kafka JMX port 9999 from monitoring/internal"
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "9999"
+    source: "10.10.0.0/16"
+    jump: ACCEPT
+    comment: "Kafka: JMX port"

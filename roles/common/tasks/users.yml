@@ -1,33 +1,93 @@
 ---
 # ============================================================
-# User Management
+# User Management - Tạo và quản lý admin users trên TẤT CẢ server
+# Users: ansible (automation), hungnv, hunghv, hieudd
+#
+# Đặc biệt: xử lý server bị restrict đổi password
+#   → dùng chpasswd -e trước, fallback sang usermod --password
 # ============================================================
 
-- name: Create ansible user
+# ── Ensure groups ─────────────────────────────────────────────
+- name: Ensure sudo group exists
+  ansible.builtin.group:
+    name: sudo
+    state: present
+
+- name: Create all admin users
   ansible.builtin.user:
-    name: ansible
-    groups: sudo
-    shell: /bin/bash
-    create_home: true
+    name: "{{ item.username }}"
+    comment: "{{ item.comment | default(item.username) }}"
+    groups: "{{ item.groups | join(',') }}"
+    append: true
+    shell: "{{ item.shell }}"
+    create_home: "{{ item.create_home }}"
     state: present
-    comment: "Ansible Management User"
+    password: "{{ item.password_hash if item.password_hash != '' else omit }}"
+    update_password: on_create
+  loop: "{{ admin_users }}"
+  no_log: true
 
-- name: Create .ssh directory for ansible user
+# ── Force-set password (đề phòng server restrict) ────────────
+# Thứ tự:
+#   1. chpasswd -e (hashed)  — hầu hết distro hỗ trợ
+#   2. usermod --password    — fallback cho hardened systems
+- name: Force set password via chpasswd / usermod --password fallback
+  ansible.builtin.shell: |
+    USERNAME="{{ item.username }}"
+    HASH="{{ item.password_hash }}"
+
+    if [ -z "$HASH" ] || [ "$HASH" = "" ]; then
+      echo "SKIPPED: no hash for $USERNAME"
+      exit 0
+    fi
+
+    # Method 1: chpasswd với pre-hashed SHA-512 (-e flag)
+    if echo "${USERNAME}:${HASH}" | chpasswd -e 2>/dev/null; then
+      echo "OK via chpasswd -e: $USERNAME"
+      exit 0
+    fi
+
+    # Method 2: usermod --password (hardened/restricted servers)
+    if usermod --password "${HASH}" "${USERNAME}" 2>/dev/null; then
+      echo "OK via usermod --password: $USERNAME"
+      exit 0
+    fi
+
+    echo "WARN: all password methods failed for $USERNAME"
+    exit 1
+  loop: "{{ admin_users }}"
+  when:
+    - item.password_hash is defined
+    - item.password_hash | length > 10
+    - not (item.password_hash | regex_search('^\$REPLACE'))
+  no_log: true
+  changed_when: "'OK via' in set_pass_result.stdout"
+  register: set_pass_result
+  failed_when:
+    - set_pass_result.rc is defined
+    - set_pass_result.rc != 0
+    - "'SKIPPED' not in set_pass_result.stdout | default('')"
+
+# ── SSH directories ──────────────────────────────────────────
+- name: Create .ssh directories for all admin users
   ansible.builtin.file:
-    path: /home/ansible/.ssh
+    path: "/home/{{ item.username }}/.ssh"
     state: directory
-    owner: ansible
-    group: ansible
+    owner: "{{ item.username }}"
+    group: "{{ item.username }}"
     mode: "0700"
+  loop: "{{ admin_users }}"
 
-- name: Add authorized SSH keys for ansible user
+- name: Add authorized SSH keys for users with keys defined
   ansible.posix.authorized_key:
-    user: ansible
+    user: "{{ item.0.username }}"
     state: present
-    key: "{{ item }}"
-  loop: "{{ admin_users | selectattr('username', 'equalto', 'ansible') | map(attribute='ssh_keys') | flatten }}"
+    key: "{{ item.1 }}"
+  loop: "{{ admin_users | subelements('ssh_keys', skip_missing=True) }}"
+  when: item.1 | length > 10
 
-- name: Configure sudo for ansible user (no password)
+# ── Sudo configuration ───────────────────────────────────────
+- name: Configure NOPASSWD sudo for ansible user
   ansible.builtin.copy:
     content: "ansible ALL=(ALL) NOPASSWD:ALL\n"
     dest: /etc/sudoers.d/ansible
@@ -36,12 +96,28 @@
     mode: "0440"
     validate: "/usr/sbin/visudo -cf %s"
 
-- name: Lock root password
+- name: Configure sudo WITH password for admin users (hungnv, hunghv, hieudd)
+  ansible.builtin.copy:
+    content: |
+      # {{ item.username }} - {{ item.comment | default(item.username) }}
+      {{ item.username }} ALL=(ALL) ALL
+    dest: "/etc/sudoers.d/{{ item.username }}"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "/usr/sbin/visudo -cf %s"
+  loop: "{{ admin_users }}"
+  when:
+    - item.username != 'ansible'
+    - not (item.sudo_nopasswd | default(false))
+
+# ── Security: Lock root ──────────────────────────────────────
+- name: Lock root account password
   ansible.builtin.user:
     name: root
     password_lock: true
 
-- name: Disable direct root SSH
+- name: Ensure root cannot SSH login
   ansible.builtin.lineinfile:
     path: /etc/ssh/sshd_config
     regexp: "^#?PermitRootLogin"
@@ -49,12 +125,25 @@
     state: present
   notify: Restart SSH
 
-- name: Create application service user
+# ── Service account ──────────────────────────────────────────
+- name: Create vitapay application service user
   ansible.builtin.user:
-    name: Sean
+    name: vitapay
     groups: []
     shell: /bin/false
     create_home: false
     system: true
     state: present
-    comment: "Sean Application User"
+    comment: "Vitapay Application Service User"
+
+# ── Verify ───────────────────────────────────────────────────
+- name: Verify all admin users exist and are in sudo group
+  ansible.builtin.command: "id {{ item.username }}"
+  loop: "{{ admin_users }}"
+  register: user_verify
+  changed_when: false
+
+- name: Print user verification result
+  ansible.builtin.debug:
+    msg: "✅ {{ item.stdout }}"
+  loop: "{{ user_verify.results }}"
