@@ -11,7 +11,7 @@ mariadb_log_dir: /var/log/mysql
 mariadb_pid_file: /run/mysqld/mysqld.pid
 
 # Galera settings
-galera_cluster_name: sean_galera_cluster
+galera_cluster_name: Sean_galera_cluster
 galera_cluster_nodes:
   - 10.10.3.11
   - 10.10.3.12
@@ -25,25 +25,25 @@ mariadb_root_password: "{{ vault_mariadb_root_password }}"
 
 # Application databases
 mariadb_databases:
-  - name: sean_core
+  - name: Sean_core
     collation: utf8mb4_unicode_ci
     encoding: utf8mb4
-  - name: sean_portal
+  - name: Sean_portal
     collation: utf8mb4_unicode_ci
     encoding: utf8mb4
-  - name: sean_batch
+  - name: Sean_batch
     collation: utf8mb4_unicode_ci
     encoding: utf8mb4
 
 mariadb_users:
-  - name: sean_app
+  - name: Sean_app
     host: "10.10.%"
     password: "{{ vault_mariadb_app_password }}"
-    priv: "sean_core.*:ALL/sean_portal.*:ALL/sean_batch.*:ALL"
-  - name: sean_readonly
+    priv: "Sean_core.*:ALL/Sean_portal.*:ALL/Sean_batch.*:ALL"
+  - name: Sean_readonly
     host: "10.10.%"
     password: "{{ vault_mariadb_readonly_password }}"
-    priv: "sean_core.*:SELECT/sean_portal.*:SELECT/sean_batch.*:SELECT"
+    priv: "Sean_core.*:SELECT/Sean_portal.*:SELECT/Sean_batch.*:SELECT"
   - name: sstuser
     host: "localhost"
     password: "{{ vault_galera_sst_password }}"

@@ -9,7 +9,7 @@
     value: "{{ item.value }}"
     state: present
     reload: true
-    sysctl_file: /etc/sysctl.d/99-sean.conf
+    sysctl_file: /etc/sysctl.d/99-Sean.conf
   loop: "{{ sysctl_settings | dict2items }}"
   notify: Apply sysctl
 
@@ -37,10 +37,10 @@
     dest: /etc/security/limits.conf
     mode: "0644"
 
-- name: Add limits.d file for sean
+- name: Add limits.d file for Sean
   ansible.builtin.template:
-    src: sean-limits.conf.j2
-    dest: /etc/security/limits.d/99-sean.conf
+    src: Sean-limits.conf.j2
+    dest: /etc/security/limits.d/99-Sean.conf
     mode: "0644"
 
 - name: Enable pam_limits in /etc/pam.d/common-session

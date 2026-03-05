@@ -7,14 +7,14 @@
 java_version: "17"
 java_heap_min: "512m"
 java_heap_max: "4g"
-java_opts: "-XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/log/sean"
+java_opts: "-XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/log/Sean"
 
 # Application settings
-app_user: sean
-app_group: sean
-app_dir: /opt/sean
-app_log_dir: /var/log/sean
-app_config_dir: /etc/sean
+app_user: Sean
+app_group: Sean
+app_dir: /opt/Sean
+app_log_dir: /var/log/Sean
+app_config_dir: /etc/Sean
 app_port: 8080
 app_management_port: 8081
 

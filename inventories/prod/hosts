@@ -1,5 +1,5 @@
 # ============================================================
-# sean HCI Infrastructure - Production Inventory
+# Sean HCI Infrastructure - Production Inventory
 # ============================================================
 
 # ── Setup / Management Servers ──────────────────────────────
@@ -63,30 +63,30 @@ haproxy1    ansible_host=10.10.5.21
 haproxy2    ansible_host=10.10.5.22
 
 # ── Group Aggregation ────────────────────────────────────────
-[sean_app:children]
+[Sean_app:children]
 portal_servers
 api_servers
 batch_servers
 
-[sean_data:children]
+[Sean_data:children]
 db_servers
 redis_servers
 haproxy_servers
 
-[sean_middleware:children]
+[Sean_middleware:children]
 zookeeper_servers
 kafka_servers
 
-[all_sean:children]
+[all_Sean:children]
 setup_servers
-sean_app
-sean_data
-sean_middleware
+Sean_app
+Sean_data
+Sean_middleware
 
 # ── Global Variables ──────────────────────────────────────────
 [all:vars]
 ansible_user=ansible
-ansible_ssh_private_key_file=~/.ssh/sean_ansible_rsa
+ansible_ssh_private_key_file=~/.ssh/Sean_ansible_rsa
 ansible_python_interpreter=/usr/bin/python3
 timezone=Asia/Ho_Chi_Minh
 ntp_servers=["time1.google.com", "time2.google.com"]

@@ -3,10 +3,10 @@
 # Shell Profile & Bashrc Configuration
 # ============================================================
 
-- name: Deploy global /etc/profile.d/sean.sh
+- name: Deploy global /etc/profile.d/Sean.sh
   ansible.builtin.template:
-    src: sean-profile.sh.j2
-    dest: /etc/profile.d/sean.sh
+    src: Sean-profile.sh.j2
+    dest: /etc/profile.d/Sean.sh
     owner: root
     group: root
     mode: "0644"
@@ -14,7 +14,7 @@
 - name: Deploy global /etc/bash.bashrc additions
   ansible.builtin.blockinfile:
     path: /etc/bash.bashrc
-    marker: "# {mark} sean MANAGED BLOCK"
+    marker: "# {mark} Sean MANAGED BLOCK"
     block: |
       # History settings
       export HISTSIZE=10000

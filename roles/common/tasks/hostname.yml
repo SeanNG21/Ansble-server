@@ -20,7 +20,7 @@
     regexp: "^{{ hostvars[item]['ansible_host'] }}"
     line: "{{ hostvars[item]['ansible_host'] }}  {{ item }}"
     state: present
-  loop: "{{ groups['all_sean'] | default([]) }}"
+  loop: "{{ groups['all_Sean'] | default([]) }}"
   when:
     - hostvars[item]['ansible_host'] is defined
     - hostvars[item]['ansible_host'] != ansible_default_ipv4.address

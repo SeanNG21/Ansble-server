@@ -20,10 +20,10 @@
     dest: /etc/logrotate.d/rsyslog
     mode: "0644"
 
-- name: Configure logrotate for sean apps
+- name: Configure logrotate for Sean apps
   ansible.builtin.template:
-    src: logrotate-sean.j2
-    dest: /etc/logrotate.d/sean
+    src: logrotate-Sean.j2
+    dest: /etc/logrotate.d/Sean
     mode: "0644"
 
 - name: Ensure logrotate runs daily via cron

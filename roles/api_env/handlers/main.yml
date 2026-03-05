@@ -9,9 +9,9 @@
     name: nginx
     state: restarted
 
-- name: Restart sean API
+- name: Restart Sean API
   ansible.builtin.service:
-    name: sean-api
+    name: Sean-api
     state: restarted
   ignore_errors: true
 

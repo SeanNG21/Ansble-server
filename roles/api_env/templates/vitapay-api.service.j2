@@ -1,6 +1,6 @@
-# Managed by Ansible - roles/api_env/templates/sean-api.service.j2
+# Managed by Ansible - roles/api_env/templates/Sean-api.service.j2
 [Unit]
-Description=sean API Service
+Description=Sean API Service
 After=network.target
 Wants=network.target
 
@@ -20,7 +20,7 @@ ExecStart=/usr/bin/java \
     -Xms{{ java_heap_min }} \
     -Xmx{{ java_heap_max }} \
     $JAVA_OPTS \
-    -jar {{ app_dir }}/current/sean-api.jar \
+    -jar {{ app_dir }}/current/Sean-api.jar \
     --server.port={{ app_port }} \
     --management.server.port={{ app_management_port }}
 
@@ -32,8 +32,8 @@ TimeoutStartSec=120
 TimeoutStopSec=30
 
 # Logging
-StandardOutput=append:{{ app_log_dir }}/sean-api.log
-StandardError=append:{{ app_log_dir }}/sean-api-error.log
+StandardOutput=append:{{ app_log_dir }}/Sean-api.log
+StandardError=append:{{ app_log_dir }}/Sean-api-error.log
 
 # Limits
 LimitNOFILE=1048576

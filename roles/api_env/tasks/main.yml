@@ -67,14 +67,14 @@
 - name: Configure Nginx virtual host for API
   ansible.builtin.template:
     src: nginx-api.conf.j2
-    dest: /etc/nginx/sites-available/sean-api
+    dest: /etc/nginx/sites-available/Sean-api
     mode: "0644"
   notify: Reload Nginx
 
 - name: Enable Nginx API site
   ansible.builtin.file:
-    src: /etc/nginx/sites-available/sean-api
-    dest: /etc/nginx/sites-enabled/sean-api
+    src: /etc/nginx/sites-available/Sean-api
+    dest: /etc/nginx/sites-enabled/Sean-api
     state: link
   notify: Reload Nginx
 
@@ -86,8 +86,8 @@
 
 - name: Deploy application systemd service
   ansible.builtin.template:
-    src: sean-api.service.j2
-    dest: /etc/systemd/system/sean-api.service
+    src: Sean-api.service.j2
+    dest: /etc/systemd/system/Sean-api.service
     mode: "0644"
   notify: Reload Systemd
 
@@ -98,7 +98,7 @@
     owner: "{{ app_user }}"
     group: "{{ app_group }}"
     mode: "0640"
-  notify: Restart sean API
+  notify: Restart Sean API
 
 - name: Configure JVM options
   ansible.builtin.template:
@@ -117,7 +117,7 @@
 - name: Configure logrotate for API
   ansible.builtin.template:
     src: logrotate-api.j2
-    dest: /etc/logrotate.d/sean-api
+    dest: /etc/logrotate.d/Sean-api
     mode: "0644"
 
 - name: Open API firewall ports

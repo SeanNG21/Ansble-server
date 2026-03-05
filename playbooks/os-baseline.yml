@@ -4,7 +4,7 @@
 # ============================================================
 
 - name: "OS Baseline - All Servers"
-  hosts: all_sean
+  hosts: all_Sean
   become: true
   gather_facts: true
   vars_files:
