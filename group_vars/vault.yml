@@ -1,17 +1,18 @@
 ---
 # ============================================================
-# Vault Variables - ENCRYPT THIS FILE với ansible-vault
+# Vault Variables - ENCRYPT FILE NÀY trước khi commit
 #
 #   ansible-vault encrypt group_vars/vault.yml
 #   ansible-playbook playbooks/site.yml --ask-vault-pass
 # ============================================================
 
-# ── Admin Users - password chung: Vitapay@2024! ──────────────
-# Mỗi user dùng salt khác nhau nên hash khác nhau (bảo mật hơn)
-# Đổi password sau lần deploy đầu tiên: passwd hungnv
+# ── Admin Users - password chung ban đầu: Vitapay@2024! ──────
+# Mỗi user dùng salt khác nhau → hash khác nhau (tăng bảo mật)
+# Tái tạo hash: python3 scripts/generate-password-hashes.py --shared "NewPass"
 
-vault_user_hungnv_password:      "Vitapay@2024!"
+vault_user_hungnv_password:      "Vitapay@2024!"   # Plaintext - dùng để tham khảo, xóa sau khi ổn định
 vault_user_hungnv_password_hash: "$6$F0BqhpfoizjMzsan$Gzo.SDuRuk0eYME8rxaaa7kno6am/UfMk/isxOsPsukSWAMoSuy3JSjWwGk4Gkbn.1OQR7USnb1hFwn005qZL1"
+# SHA-512: $6$ = thuật toán SHA-512, phần sau $ là salt, phần cuối là hash
 
 vault_user_hunghv_password:      "Vitapay@2024!"
 vault_user_hunghv_password_hash: "$6$d0kZAtC1.K1bEW6L$0r5wd9dfBuKQ9SmlY/wPUG9iUWmJMMIIvCHSBbABJ6n4T.gKQS464jkH0uC8Xn6NhRTHJk38qYwZCgOrFwdSI1"
@@ -19,28 +20,24 @@ vault_user_hunghv_password_hash: "$6$d0kZAtC1.K1bEW6L$0r5wd9dfBuKQ9SmlY/wPUG9iUW
 vault_user_hieudd_password:      "Vitapay@2024!"
 vault_user_hieudd_password_hash: "$6$NYMJynLwJrTV1zyx$t5btx9558TWhrbQFpdVquKqmjzNIZfVUV50PYErNlZRl9kSJGpQDcHKNp0lfngXZpQPzG.BdEhQ/JYJPDLQnb."
 
-# ── QUAN TRỌNG: Đổi password sau lần deploy đầu ──────────────
-# Trên mỗi server, login và chạy: passwd hungnv / passwd hunghv / passwd hieudd
-# Hoặc dùng playbook: ansible-playbook playbooks/rotate-passwords.yml
+# ── MariaDB Passwords ─────────────────────────────────────────
+vault_mariadb_root_password:     "ChangeMe_Root@2024!"   # Root của MariaDB - quyền cao nhất
+vault_mariadb_app_password:      "ChangeMe_App@2024!"    # User vitapay_app - app đọc/ghi DB
+vault_mariadb_readonly_password: "ChangeMe_RO@2024!"     # User readonly - chỉ SELECT, dùng cho reporting
+vault_galera_sst_password:       "ChangeMe_SST@2024!"    # SST = State Snapshot Transfer - đồng bộ node mới vào cluster
 
-# ── MariaDB passwords ────────────────────────────────────────
-vault_mariadb_root_password:     "ChangeMe_Root@2024!"
-vault_mariadb_app_password:      "ChangeMe_App@2024!"
-vault_mariadb_readonly_password: "ChangeMe_RO@2024!"
-vault_galera_sst_password:       "ChangeMe_SST@2024!"
+# ── Redis Password ────────────────────────────────────────────
+vault_redis_password: "ChangeMe_Redis@2024!"   # requirepass Redis - xác thực client kết nối
 
-# ── Redis password ───────────────────────────────────────────
-vault_redis_password: "ChangeMe_Redis@2024!"
+# ── HAProxy Stats ─────────────────────────────────────────────
+vault_haproxy_stats_password: "ChangeMe_Stats@2024!"   # Password đăng nhập trang stats HAProxy (:8404/stats)
 
-# ── HAProxy stats ────────────────────────────────────────────
-vault_haproxy_stats_password: "ChangeMe_Stats@2024!"
+# ── Keepalived VRRP Auth ──────────────────────────────────────
+vault_keepalived_auth_pass: "ChangeMe_VRRP@2024!"   # Xác thực VRRP giữa api1 và api2 - chống VRRP spoofing
 
-# ── Keepalived auth ──────────────────────────────────────────
-vault_keepalived_auth_pass: "ChangeMe_VRRP@2024!"
+# ── Kafka SASL (bật khi cần auth Kafka) ──────────────────────
+vault_kafka_sasl_password: "ChangeMe_Kafka@2024!"   # Password SASL/PLAIN cho Kafka broker authentication
 
-# ── Kafka SASL ───────────────────────────────────────────────
-vault_kafka_sasl_password: "ChangeMe_Kafka@2024!"
-
-# ── Application secrets ──────────────────────────────────────
-vault_app_db_password: "ChangeMe_AppDB@2024!"
-vault_app_jwt_secret:  "ChangeMe_JWT_Secret_Very_Long_Key_Vitapay@2024!"
+# ── Application Secrets ───────────────────────────────────────
+vault_app_db_password: "ChangeMe_AppDB@2024!"  # Password app kết nối DB (dùng trong application.properties)
+vault_app_jwt_secret:  "ChangeMe_JWT_Secret_Very_Long_Key_Vitapay@2024!"  # Secret key ký JWT token - càng dài càng an toàn

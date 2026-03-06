@@ -1,27 +1,30 @@
 ---
 # ============================================================
-# Zookeeper Cluster - Group Variables
+# Zookeeper Cluster Group Variables
+# Co-located với DB servers: zk1=db1, zk2=db2, zk3=db3
 # ============================================================
 
-zookeeper_version: "3.8.3"
-zookeeper_install_dir: /opt/zookeeper
-zookeeper_data_dir: /data/zookeeper
-zookeeper_log_dir: /var/log/zookeeper
-zookeeper_client_port: 2181
-zookeeper_leader_port: 2888
-zookeeper_election_port: 3888
-zookeeper_max_client_connections: 1000
-zookeeper_tick_time: 2000
-zookeeper_init_limit: 10
-zookeeper_sync_limit: 5
-zookeeper_heap_size: "1G"
-zookeeper_user: zookeeper
-zookeeper_group: zookeeper
+zookeeper_version:   "3.8.3"          # Zookeeper 3.8.x - stable, hỗ trợ TLS, SASL
+zookeeper_install_dir: /opt/zookeeper # Thư mục cài binary ZK
+zookeeper_data_dir:  /data/zookeeper  # Lưu snapshots và transaction log - nên dùng disk riêng, SSD
+zookeeper_log_dir:   /var/log/zookeeper  # Log của ZK process
 
+zookeeper_client_port:   2181   # Port client kết nối ZK (Kafka, ứng dụng)
+zookeeper_leader_port:   2888   # Port giao tiếp giữa follower và leader (replication)
+zookeeper_election_port: 3888   # Port bầu chọn leader (leader election protocol)
+
+zookeeper_max_client_connections: 1000  # Số client connection tối đa - tránh ZK bị quá tải
+zookeeper_tick_time: 2000     # Đơn vị thời gian cơ bản (ms) - heartbeat giữa ZK nodes
+zookeeper_init_limit: 10      # Timeout follower kết nối và sync với leader = 10 * tickTime = 20s
+zookeeper_sync_limit: 5       # Timeout follower sync transaction với leader = 5 * tickTime = 10s
+zookeeper_heap_size: "1G"     # Heap JVM cho ZK - 1G thường đủ cho cluster nhỏ/vừa
+
+zookeeper_user:  zookeeper    # System user chạy ZK process
+zookeeper_group: zookeeper    # System group
+
+# Cluster members - mỗi entry: id, host
+# Định nghĩa ở đây để sinh file zoo.cfg tự động
 zookeeper_servers:
-  - id: 1
-    host: 10.10.3.11
-  - id: 2
-    host: 10.10.3.12
-  - id: 3
-    host: 10.10.3.13
+  - { id: 1, host: 10.10.3.11 }  # zk1 - zoo_id=1 phải khớp với file myid trên server
+  - { id: 2, host: 10.10.3.12 }  # zk2 - zoo_id=2
+  - { id: 3, host: 10.10.3.13 }  # zk3 - zoo_id=3

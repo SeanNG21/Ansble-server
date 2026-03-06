@@ -1,48 +1,103 @@
-# Managed by Ansible - Keepalived for Vitapay API HA
-# VIP: {{ keepalived_vip }}
-# Node1 (api1): MASTER  - priority {{ keepalived_priority_node1 }}
-# Node2 (api2): BACKUP  - priority {{ keepalived_priority_node2 }}
+# ============================================================
+# Keepalived - VRRP Configuration for API High Availability
+# Virtual IP: {{ keepalived_vip }}
+# api1 = MASTER (priority {{ keepalived_priority_node1 }})
+# api2 = BACKUP (priority {{ keepalived_priority_node2 }})
+# Managed by Ansible - KHÔNG sửa tay
+# ============================================================
 
 global_defs {
     router_id {{ inventory_hostname }}
+    # Định danh router trong VRRP advertisement
+    # Mỗi node phải có router_id khác nhau để debug
+
     script_user root
+    # User chạy vrrp_script - root cần để check Nginx status
+
     enable_script_security
+    # Bật kiểm tra script security - script phải thuộc root, không writeable bởi other
 }
 
 vrrp_script check_nginx {
-    script "/usr/lib/nagios/plugins/check_http -H 127.0.0.1 -p 80 -u /health"
+    script "/bin/bash -c 'kill -0 $(cat /var/run/nginx.pid 2>/dev/null) 2>/dev/null'"
+    # Kiểm tra Nginx còn sống bằng cách check PID file
+    # kill -0: không gửi signal thật, chỉ kiểm tra process tồn tại
+    # Exit 0 = Nginx OK, Exit 1 = Nginx down → giảm priority
+
     interval 3
+    # Chạy script kiểm tra mỗi 3 giây
+
     weight -20
+    # Nếu script fail (Nginx down): giảm priority 20 điểm
+    # MASTER priority {{ keepalived_priority_node1 }} - 20 = {{ keepalived_priority_node1 - 20 }}
+    # Nếu BACKUP priority {{ keepalived_priority_node2 }} > {{ keepalived_priority_node1 - 20 }} → BACKUP trở thành MASTER
+
     fall 3
+    # Cần 3 lần check liên tiếp FAIL để coi Nginx là down
+    # Tránh false positive khi Nginx momentarily slow
+
     rise 2
+    # Cần 2 lần check liên tiếp SUCCESS để coi Nginx là up lại
 }
 
 vrrp_instance VITAPAY_API {
-    # node_id=1 là api1 -> MASTER; node_id=2 là api2 -> BACKUP
     state {% if node_id is defined and node_id == 1 %}MASTER{% else %}BACKUP{% endif %}
 
+    # MASTER: node này nhận VIP khi khởi động (sẽ preempt BACKUP)
+    # BACKUP: node dự phòng, chờ MASTER fail
+
     interface {{ keepalived_interface }}
+    # Network interface gắn Virtual IP vào
+    # Thay đổi nếu server dùng ens3, bond0, eth1...
+
     virtual_router_id {{ keepalived_router_id }}
+    # ID VRRP instance = 51
+    # Phải giống nhau trên cả 2 nodes và khác với VRRP instance khác trong subnet
+    # Range: 1-255
 
     priority {% if node_id is defined and node_id == 1 %}{{ keepalived_priority_node1 }}{% else %}{{ keepalived_priority_node2 }}{% endif %}
 
+    # Priority cao hơn = ưu tiên làm MASTER
+    # api1: {{ keepalived_priority_node1 }} (MASTER bình thường)
+    # api2: {{ keepalived_priority_node2 }} (BACKUP, lên MASTER khi api1 down)
+
     advert_int 1
+    # Gửi VRRP advertisement mỗi 1 giây
+    # BACKUP chờ tối đa 3 × advert_int = 3 giây trước khi failover
+
     preempt_delay 5
+    # Sau khi MASTER restart, chờ 5 giây trước khi giành lại VIP
+    # Cho phép service ổn định hoàn toàn trước khi nhận traffic
 
     authentication {
         auth_type PASS
+        # Xác thực VRRP bằng plaintext password (PASS)
+        # AH (MD5) bảo mật hơn nhưng phức tạp hơn
+
         auth_pass {{ keepalived_auth_pass }}
+        # Password xác thực giữa 2 nodes - chống VRRP spoofing
+        # Tối đa 8 ký tự (giới hạn của VRRP protocol)
     }
 
     virtual_ipaddress {
         {{ keepalived_vip }}/24 dev {{ keepalived_interface }}
+        # Virtual IP được gắn vào interface khi node là MASTER
+        # /24: subnet mask - phải trong cùng subnet với IP thật
+        # Client kết nối qua IP này, không biết server thật là api1 hay api2
     }
 
     track_script {
         check_nginx
+        # Theo dõi kết quả check_nginx - điều chỉnh priority khi Nginx fail
     }
 
     notify_master   "/etc/keepalived/notify.sh MASTER"
+    # Script chạy khi node trở thành MASTER
+    # Dùng để: ghi log, gửi alert, cập nhật DNS, flush connection...
+
     notify_backup   "/etc/keepalived/notify.sh BACKUP"
+    # Script chạy khi node chuyển sang BACKUP
+
     notify_fault    "/etc/keepalived/notify.sh FAULT"
+    # Script chạy khi có lỗi (Nginx down, network issue)
 }

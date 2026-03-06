@@ -1,39 +1,77 @@
-# Managed by Ansible - roles/mariadb/templates/galera.cnf.j2
-# Galera Cluster Configuration for Vitapay
-
-[galera]
-# Galera Provider
-wsrep_on                   = ON
-wsrep_provider             = /usr/lib/galera/libgalera_smm.so
-wsrep_provider_options     = "gcache.size=512M; gcs.fc_limit=128"
-
-# Cluster settings
-wsrep_cluster_name         = {{ galera_cluster_name }}
-wsrep_cluster_address      = gcomm://{{ galera_cluster_nodes | join(',') }}
-wsrep_node_address         = {{ ansible_default_ipv4.address }}
-wsrep_node_name            = {{ galera_node_name }}
-
-# SST (State Snapshot Transfer)
-wsrep_sst_method           = {{ galera_sst_method }}
-wsrep_sst_auth             = {{ galera_sst_user }}:{{ galera_sst_password }}
-
-# Replication
-wsrep_slave_threads        = 4
-wsrep_log_conflicts        = ON
-
-# InnoDB settings (required for Galera)
-innodb_autoinc_lock_mode   = 2
-innodb_doublewrite         = 1
-
-# Application performance
-wsrep_retry_autocommit     = 3
-wsrep_auto_increment_control = ON
-wsrep_drupal_282555_workaround = OFF
-wsrep_causal_reads         = OFF
-wsrep_sync_wait            = 0
+# ============================================================
+# Galera Cluster Configuration
+# Managed by Ansible - KHÔNG sửa tay
+# ============================================================
 
 [mysqld]
-# Required for Galera
-binlog_format              = ROW
-default_storage_engine     = InnoDB
-innodb_autoinc_lock_mode   = 2
+# ── Galera Provider ───────────────────────────────────────────
+wsrep_on = ON
+# Bật wsrep (Write-Set Replication) - engine replication của Galera
+# OFF = MariaDB hoạt động standalone, không sync với cluster
+
+wsrep_provider = /usr/lib/galera/libgalera_smm.so
+# Đường dẫn tới thư viện Galera - SSM = Synchronous Multi-Master
+# File này được cài cùng gói galera-4
+
+wsrep_provider_options = "gcache.size=512M; gcs.fc_limit=128"
+# gcache.size=512M  : Galera Cache - lưu write-set để IST (incremental sync)
+#                     Node restart sau < gcache → dùng IST thay SST (nhanh hơn nhiều)
+# gcs.fc_limit=128  : Flow control limit - số write-set tối đa trong queue trước khi throttle
+
+# ── Cluster Identity ──────────────────────────────────────────
+wsrep_cluster_name = {{ galera_cluster_name }}
+# Tên cluster - tất cả nodes PHẢI có giá trị giống nhau
+# Node bị từ chối join nếu cluster_name khác
+
+wsrep_cluster_address = gcomm://{% for node in galera_cluster_nodes %}{{ node }}{% if not loop.last %},{% endif %}{% endfor %}
+
+# gcomm:// = Group Communication protocol
+# Danh sách IP tất cả nodes - node mới join sẽ liên lạc với các địa chỉ này
+# Node đầu tiên bootstrap dùng: gcomm:// (rỗng) để tạo cluster mới
+
+# ── Node Identity ─────────────────────────────────────────────
+wsrep_node_name    = {{ inventory_hostname }}
+# Tên node trong cluster - dùng để identify trong logs và monitoring
+# Nên đặt theo hostname để dễ debug
+
+wsrep_node_address = {{ ansible_default_ipv4.address }}
+# IP của node này - các node khác dùng để liên lạc
+# Phải là IP reachable trong nội bộ cluster network
+
+# ── State Snapshot Transfer ───────────────────────────────────
+wsrep_sst_method = {{ galera_sst_method }}
+# Phương thức đồng bộ toàn bộ data khi node mới join:
+# mariabackup : hot backup, không lock, khuyến nghị cho production
+# rsync       : lock tất cả table trong quá trình SST - downtime donor node
+# mysqldump   : chậm nhất, chỉ dùng khi test
+
+wsrep_sst_auth = {{ galera_sst_user }}:{{ galera_sst_password }}
+# Credentials SST user - donor dùng để backup, joiner dùng để restore
+# User này phải có: RELOAD, LOCK TABLES, PROCESS, REPLICATION CLIENT
+
+# ── Replication Settings ──────────────────────────────────────
+wsrep_slave_threads = 4
+# Số thread áp dụng write-set song song
+# Khuyến nghị: số CPU cores, tăng throughput replication
+
+wsrep_log_conflicts = ON
+# Log khi có write conflict giữa các nodes
+# Galera giải quyết conflict bằng optimistic locking - transaction sau bị rollback
+
+wsrep_max_ws_size = 1073741824
+# Kích thước write-set tối đa: 1GB
+# Transaction lớn hơn bị từ chối - tránh OOM khi apply write-set
+
+wsrep_sync_wait = 0
+# 0 = không chờ cluster đồng bộ trước khi đọc (eventually consistent)
+# 1 = chờ sync trước khi SELECT (strong consistency, chậm hơn)
+# 3 = chờ sync trước cả SELECT và UPDATE
+
+# ── Monitoring ────────────────────────────────────────────────
+wsrep_notify_cmd = /etc/mysql/wsrep_notify.sh
+# Script chạy khi trạng thái cluster thay đổi (node join/leave/failover)
+# Dùng để alert, update load balancer, log
+
+[galera]
+# Giữ section [galera] rỗng - tất cả config ở [mysqld]
+# Một số bản cũ yêu cầu section này tồn tại

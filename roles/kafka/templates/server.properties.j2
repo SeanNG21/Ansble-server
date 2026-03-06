@@ -1,52 +1,139 @@
-# Managed by Ansible - roles/kafka/templates/server.properties.j2
-# Kafka Broker Configuration for Vitapay
+# ============================================================
+# Kafka Broker Configuration - Vitapay Production
+# Broker ID: {{ kafka_broker_id | default(hostvars[inventory_hostname]['broker_id'] | default(1)) }}
+# Managed by Ansible - KHÔNG sửa tay
+# ============================================================
 
-############################# Server Basics #############################
-broker.id={{ broker_id }}
-node.id={{ broker_id }}
+# ── Broker Identity ───────────────────────────────────────────
+broker.id={{ hostvars[inventory_hostname]['broker_id'] | default(loop_index | default(1)) }}
+# ID duy nhất của broker trong cluster - KHÔNG thay đổi sau khi đặt
+# Mỗi broker phải có ID khác nhau: broker1=1, broker2=2, broker3=3
+# Đổi broker.id = mất toàn bộ data của broker đó
 
-############################# Socket Settings #############################
+# ── Network & Listeners ───────────────────────────────────────
 listeners=PLAINTEXT://{{ ansible_default_ipv4.address }}:{{ kafka_port }}
+# Địa chỉ broker lắng nghe kết nối đến
+# PLAINTEXT://: không mã hóa - dùng trong nội bộ mạng tin cậy
+# Đổi thành SSL:// nếu cần mã hóa (kèm keystore/truststore config)
+
 advertised.listeners=PLAINTEXT://{{ ansible_default_ipv4.address }}:{{ kafka_port }}
-listener.security.protocol.map=PLAINTEXT:PLAINTEXT
+# Địa chỉ broker quảng bá cho client biết để kết nối
+# Quan trọng: phải là IP/hostname client có thể reach được
+# Khác listeners khi có NAT, load balancer, hoặc Docker
 
 num.network.threads={{ kafka_num_network_threads }}
+# Thread xử lý network I/O (accept, read, write)
+# Khuyến nghị: 3-8, tăng nếu network là bottleneck
+
 num.io.threads={{ kafka_num_io_threads }}
+# Thread xử lý disk I/O (đọc/ghi partition files)
+# Khuyến nghị: >= số disk drives, tăng theo IOPS capacity
 
 socket.send.buffer.bytes={{ kafka_socket_send_buffer_bytes }}
-socket.receive.buffer.bytes={{ kafka_socket_receive_buffer_bytes }}
-socket.request.max.bytes={{ kafka_socket_request_max_bytes }}
+# Buffer gửi socket OS (100KB) - tăng khi throughput cao
+# -1 = dùng giá trị mặc định OS
 
-############################# Log Settings #############################
+socket.receive.buffer.bytes={{ kafka_socket_receive_buffer_bytes }}
+# Buffer nhận socket OS (100KB)
+
+socket.request.max.bytes={{ kafka_socket_request_max_bytes }}
+# Kích thước request tối đa từ client (100MB)
+# Giới hạn message size gián tiếp qua producer
+
+# ── Storage ───────────────────────────────────────────────────
 log.dirs={{ kafka_data_dir }}
+# Thư mục lưu partition data - nên là mount SSD/NVMe riêng
+# Nhiều thư mục (cách nhau dấu phẩy): Kafka phân phối partition đều các disk
+# Ví dụ: /data/kafka-1,/data/kafka-2,/data/kafka-3
 
 num.partitions={{ kafka_num_partitions }}
-num.recovery.threads.per.data.dir=2
+# Số partition mặc định khi tạo topic không chỉ định
+# Partition = đơn vị song song hóa: N partition → tối đa N consumer trong group
 
-log.retention.hours={{ kafka_log_retention_hours }}
-log.retention.bytes={{ kafka_log_retention_bytes }}
-log.segment.bytes={{ kafka_log_segment_bytes }}
-log.retention.check.interval.ms=300000
-
-############################# Replication #############################
 default.replication.factor={{ kafka_default_replication_factor }}
+# Số bản sao mặc định mỗi partition
+# 3 nodes → replication.factor=3: mỗi partition có bản sao trên cả 3 brokers
+# Chịu được 1 broker failure
+
 min.insync.replicas={{ kafka_min_insync_replicas }}
+# Số replica tối thiểu phải acknowledge write (kèm acks=all ở producer)
+# min.insync.replicas=2: producer nhận ACK khi 2/3 replica đã ghi
+# Mất 1 broker vẫn OK. Mất 2 broker → producer lỗi (data safety)
+
 offsets.topic.replication.factor={{ kafka_offsets_topic_replication_factor }}
-transaction.state.log.replication.factor=3
-transaction.state.log.min.isr=2
+# Replication factor của __consumer_offsets (internal topic lưu offset)
+# = default.replication.factor để đảm bảo HA cho consumer group tracking
 
-############################# Zookeeper #############################
+# ── Log Retention ─────────────────────────────────────────────
+log.retention.hours={{ kafka_log_retention_hours }}
+# Giữ message N giờ trước khi xóa ({{ kafka_log_retention_hours }}h = {{ kafka_log_retention_hours // 24 }} ngày)
+# Sau thời gian này, segment cũ nhất bị xóa
+
+log.retention.bytes={{ kafka_log_retention_bytes }}
+# Giữ tối đa N bytes data per partition
+# Kết hợp với retention.hours: điều kiện nào thỏa trước thì xóa
+
+log.segment.bytes={{ kafka_log_segment_bytes }}
+# Kích thước mỗi segment file = 1GB
+# Segment là đơn vị xóa: chỉ xóa cả segment (không xóa từng message)
+# Segment nhỏ hơn → rotation thường xuyên hơn nhưng nhiều file hơn
+
+log.cleanup.policy=delete
+# delete   : xóa segment cũ theo retention policy (mặc định)
+# compact  : giữ giá trị mới nhất của mỗi key (log compaction)
+# delete,compact: áp dụng cả hai
+
+# ── Zookeeper ─────────────────────────────────────────────────
 zookeeper.connect={{ kafka_zookeeper_connect }}
+# Danh sách ZK nodes Kafka dùng để lưu metadata, leader election
+# Format: host1:port1,host2:port2,host3:port3[/chroot]
+# /chroot tuỳ chọn: namespace ZK cho Kafka (tránh conflict nếu share ZK)
+
 zookeeper.connection.timeout.ms=18000
+# Timeout kết nối tới ZK = 18 giây
+# Nếu ZK không phản hồi trong 18s, Kafka coi là lỗi ZK
 
-############################# Group Coordinator #############################
-group.initial.rebalance.delay.ms=3000
+zookeeper.session.timeout.ms=18000
+# Timeout session ZK = 18 giây
+# ZK sẽ xóa ephemeral nodes (broker registration) nếu session expire
 
-############################# Performance #############################
-auto.create.topics.enable=false
-delete.topic.enable=true
+# ── Producer Defaults ─────────────────────────────────────────
 compression.type=snappy
-message.max.bytes=10485760
+# Nén message trên broker: none, gzip, snappy, lz4, zstd
+# snappy: cân bằng tốt giữa CPU và compression ratio, latency thấp
+# Lưu ý: đây là compression type broker kỳ vọng, không force producer
 
-############################# JMX #############################
-# Set via KAFKA_JMX_OPTS environment variable in service
+message.max.bytes=10485760
+# Kích thước message tối đa broker nhận = 10MB
+# Phải sync với consumer fetch.message.max.bytes
+
+# ── Consumer Defaults ─────────────────────────────────────────
+auto.create.topics.enable=true
+# true: tự tạo topic khi producer/consumer đầu tiên truy cập
+# false: phải tạo topic thủ công (khuyến nghị production để kiểm soát)
+
+auto.offset.reset=latest
+# Khi consumer group mới (chưa có offset):
+# earliest: đọc từ đầu (xử lý hết message cũ)
+# latest  : đọc từ offset hiện tại (bỏ qua message cũ)
+
+# ── Replication ───────────────────────────────────────────────
+unclean.leader.election.enable=false
+# false: KHÔNG cho phép replica không đồng bộ trở thành leader
+# Phòng tránh mất data - ưu tiên availability sau consistency (CAP)
+# true: có thể gây mất message khi replica lag bầu làm leader
+
+replica.lag.time.max.ms=30000
+# Replica bị loại khỏi ISR (In-Sync Replicas) nếu lag > 30 giây
+# ISR: tập replica đã sync đủ để có thể làm leader an toàn
+
+# ── Performance ───────────────────────────────────────────────
+num.replica.fetchers=2
+# Số thread fetcher mỗi broker dùng để replicate từ leader
+# Tăng nếu replica lag cao do network bandwidth
+
+replica.fetch.max.bytes=10485760
+# Kích thước tối đa mỗi fetch request từ follower = 10MB
+
+background.threads=10
+# Thread xử lý các tác vụ nền: log cleanup, leader imbalance...

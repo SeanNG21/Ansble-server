@@ -1,15 +1,55 @@
-# Managed by Ansible - roles/common/templates/chrony.conf.j2
-# Chrony NTP Configuration for Vitapay
+# ============================================================
+# Chrony NTP Configuration
+# Managed by Ansible - KHÔNG sửa tay
+# Chrony thế hệ mới, thay thế ntpd - sync nhanh hơn, chính xác hơn
+# ============================================================
 
+# ── NTP Servers ───────────────────────────────────────────────
 {% for server in ntp_servers %}
-pool {{ server }} iburst
+server {{ server }} iburst prefer
 {% endfor %}
+# iburst  : Gửi 8 packet burst khi kết nối lần đầu → sync nhanh hơn (vài giây thay vì vài phút)
+# prefer  : Ưu tiên server này hơn các server khác khi có nhiều lựa chọn
 
-# Local network fallback
+# ── Drift File ────────────────────────────────────────────────
 driftfile /var/lib/chrony/drift
-makestep 1.0 3
-rtcsync
+# Lưu tần số drift của hardware clock
+# Chrony đọc file này khi khởi động để nhanh chóng điều chỉnh clock
+
+# ── Log ───────────────────────────────────────────────────────
 logdir /var/log/chrony
+# Thư mục ghi log NTP activities
+
 log measurements statistics tracking
-maxupdateskew 100.0
+# measurements: log thông số đo lường từng NTP packet
+# statistics  : log thống kê định kỳ về accuracy và jitter
+# tracking    : log trạng thái theo dõi đồng hồ (offset, drift, stratum)
+
+# ── Security ──────────────────────────────────────────────────
+makestep 1.0 3
+# Cho phép step (nhảy) clock nếu offset > 1.0 giây, tối đa 3 lần sau startup
+# Thay vì slew dần (mất hàng giờ), Chrony nhảy clock một lần
+# Quan trọng: SSL cert, Kerberos, distributed system cần clock chính xác
+
+maxdistance 1.0
+# Khoảng cách tối đa từ stratum 1 source được chấp nhận = 1 giây
+# Từ chối NTP server quá xa hoặc không chính xác
+
+# ── Real-time Clock ───────────────────────────────────────────
+rtcsync
+# Đồng bộ hardware RTC (Real-Time Clock) với system clock định kỳ
+# RTC giữ thời gian khi tắt nguồn - quan trọng sau reboot
+
+# ── NTP Server (nếu server này phục vụ NTP cho subnet) ────────
+# allow 10.10.0.0/16
+# Cho phép các server trong subnet hỏi NTP từ server này
+# Uncomment nếu muốn server này làm NTP server nội bộ
+
+local stratum 10
+# Fallback khi mất kết nối internet: tự làm NTP server với stratum 10
+# Stratum cao = ít tin cậy hơn, nhưng vẫn giữ các server đồng bộ với nhau
+
+# ── Leap Second ───────────────────────────────────────────────
 leapsectz right/UTC
+# Xử lý leap second đúng cách theo timezone database
+# Tránh lỗi khi thêm giây nhuận vào UTC

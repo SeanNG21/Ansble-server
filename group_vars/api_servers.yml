@@ -1,84 +1,68 @@
 ---
 # ============================================================
-# API Servers - Group Variables
+# API Servers Group Variables
+# Áp dụng cho: api1 (10.10.2.11), api2 (10.10.2.12)
 # ============================================================
 
-# Java settings
-java_version: "17"
-java_heap_min: "512m"
-java_heap_max: "4g"
-java_opts: "-XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/log/vitapay"
+# ── Java Settings ─────────────────────────────────────────────
+java_version:   "17"      # OpenJDK 17 LTS - Spring Boot 3.x yêu cầu tối thiểu Java 17
+java_heap_min:  "512m"    # Xms: heap khởi tạo - tránh GC quá nhiều lúc startup
+java_heap_max:  "4g"      # Xmx: heap tối đa - giới hạn RAM dùng, tránh OOM kill
+java_opts: >-
+  -XX:+UseG1GC
+  -XX:MaxGCPauseMillis=200
+  -XX:+HeapDumpOnOutOfMemoryError
+  -XX:HeapDumpPath=/var/log/vitapay
+# UseG1GC               : Dùng Garbage Collector G1 - cân bằng throughput và latency tốt
+# MaxGCPauseMillis=200  : GC pause tối đa 200ms - giảm latency đột ngột
+# HeapDumpOnOutOfMemoryError: Tự dump heap khi OOM - dễ debug memory leak
+# HeapDumpPath          : Thư mục lưu heap dump file
 
-# Application settings
-app_user: vitapay
-app_group: vitapay
-app_dir: /opt/vitapay
-app_log_dir: /var/log/vitapay
-app_config_dir: /etc/vitapay
-app_port: 8080
-app_management_port: 8081
+# ── Application Settings ──────────────────────────────────────
+app_user:             vitapay          # System user chạy process Java - tách biệt với root
+app_group:            vitapay          # Group của app user
+app_dir:              /opt/vitapay     # Thư mục chứa JAR file và releases
+app_log_dir:          /var/log/vitapay # Thư mục log ứng dụng
+app_config_dir:       /etc/vitapay     # Thư mục chứa application.properties
+app_port:             8080             # Port Spring Boot lắng nghe
+app_management_port:  8081             # Port Spring Actuator: /health, /metrics, /info
 
-# PHP settings
-php_version: "7.4"
-php_fpm_port: 9000
-php_packages:
-  - php7.4
-  - php7.4-cli
-  - php7.4-fpm
-  - php7.4-mysql
-  - php7.4-curl
-  - php7.4-xml
-  - php7.4-mbstring
-  - php7.4-zip
-  - php7.4-json
-  - php7.4-opcache
-  - php7.4-redis
+# ── PHP 7.4 Settings ──────────────────────────────────────────
+php_version: "7.4"        # PHP 7.4 từ PPA ondrej/php - EOL nhưng vẫn dùng cho legacy code
+php_fpm_port: 9000        # Port PHP-FPM lắng nghe kết nối từ Nginx
 
-# Nginx settings (reverse proxy)
-nginx_worker_processes: auto
-nginx_worker_connections: 65535
-nginx_client_max_body_size: "50m"
-nginx_proxy_read_timeout: 120
-nginx_proxy_connect_timeout: 30
+php_packages:             # Extensions cần thiết cho Vitapay
+  - php7.4                # PHP 7.4 binary chính
+  - php7.4-cli            # PHP chạy từ command line (scripts, artisan)
+  - php7.4-fpm            # FastCGI Process Manager - xử lý request từ Nginx
+  - php7.4-mysql          # Driver kết nối MariaDB/MySQL
+  - php7.4-curl           # HTTP client - gọi API bên ngoài
+  - php7.4-xml            # Parse XML - cần cho SOAP, config
+  - php7.4-mbstring       # Multibyte string - xử lý UTF-8, tiếng Việt
+  - php7.4-zip            # Nén/giải nén ZIP trong PHP
+  - php7.4-json           # JSON encode/decode (built-in PHP 7.4)
+  - php7.4-opcache        # Cache opcode PHP - tăng tốc 2-5x, giảm CPU
+  - php7.4-redis          # Extension kết nối Redis từ PHP
 
-# API server packages (cài thêm sau apt install nền)
-api_packages:
-  - supervisor
-  - keepalived
+# ── Nginx Settings ────────────────────────────────────────────
+nginx_worker_processes:     auto   # Tự động = số CPU cores, tối ưu throughput
+nginx_worker_connections:   65535  # Số connection tối đa mỗi worker (cần tăng ulimit tương ứng)
+nginx_client_max_body_size: "50m"  # Kích thước request body tối đa - upload file
+nginx_proxy_read_timeout:   120    # Timeout đọc response từ backend (giây) - tránh treo request dài
+nginx_proxy_connect_timeout: 30    # Timeout kết nối tới backend (giây)
 
-# Keepalived (HA virtual IP cho 2 API nodes)
-keepalived_vip: "10.10.2.10"
-keepalived_interface: "eth0"
-keepalived_router_id: 51
-keepalived_priority_node1: 110   # api1 là MASTER
-keepalived_priority_node2: 100   # api2 là BACKUP
-keepalived_auth_pass: "{{ vault_keepalived_auth_pass | default('Vitapay@KeepAlive2024') }}"
+# ── Keepalived HA (Virtual IP) ────────────────────────────────
+keepalived_vip:             "10.10.2.10"  # Virtual IP dùng chung - client kết nối qua IP này
+keepalived_interface:       "eth0"        # Network interface gắn VIP - đổi nếu server dùng ens3, bond0...
+keepalived_router_id:       51            # ID định danh VRRP instance - phải unique trong subnet
+keepalived_priority_node1:  110           # Priority api1: cao hơn → là MASTER bình thường
+keepalived_priority_node2:  100           # Priority api2: thấp hơn → là BACKUP, lên MASTER khi api1 down
+keepalived_auth_pass:       "{{ vault_keepalived_auth_pass }}"  # Password xác thực VRRP giữa 2 node
 
-# ── Firewall ports cho API servers ──────────────────────────
-# Chỉ mở đúng các port cần thiết, đóng tất cả còn lại
+# ── Firewall Ports API Servers ────────────────────────────────
 api_firewall_rules:
-  # HTTP/HTTPS public
-  - port: "80"
-    proto: tcp
-    src: "0.0.0.0/0"
-    desc: "HTTP public"
-  - port: "443"
-    proto: tcp
-    src: "0.0.0.0/0"
-    desc: "HTTPS public"
-  # App port - chỉ nội bộ
-  - port: "8080"
-    proto: tcp
-    src: "10.10.0.0/16"
-    desc: "API app port"
-  - port: "8081"
-    proto: tcp
-    src: "10.10.0.0/16"
-    desc: "API management port"
-  # PHP-FPM - chỉ localhost
-  - port: "9000"
-    proto: tcp
-    src: "127.0.0.1/32"
-    desc: "PHP-FPM"
-  # VRRP cho keepalived (protocol 112, không phải tcp/udp)
-  # xử lý riêng trong task keepalived
+  - { port: "80",   proto: tcp, src: "0.0.0.0/0",    desc: "HTTP public - redirect sang HTTPS" }
+  - { port: "443",  proto: tcp, src: "0.0.0.0/0",    desc: "HTTPS public - traffic từ internet" }
+  - { port: "8080", proto: tcp, src: "10.10.0.0/16", desc: "App port - chỉ nội bộ, Nginx forward vào" }
+  - { port: "8081", proto: tcp, src: "10.10.0.0/16", desc: "Actuator management - health check, metrics" }
+  - { port: "9000", proto: tcp, src: "127.0.0.1/32", desc: "PHP-FPM - chỉ localhost Nginx kết nối" }

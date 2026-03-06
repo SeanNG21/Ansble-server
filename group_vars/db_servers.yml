@@ -1,68 +1,71 @@
 ---
 # ============================================================
-# MariaDB Galera Cluster - Group Variables
+# MariaDB Galera Cluster Group Variables
+# Áp dụng cho: db1 (10.10.3.11), db2 (10.10.3.12), db3 (10.10.3.13)
 # ============================================================
 
-mariadb_version: "10.11"
-mariadb_port: 3306
-mariadb_bind_address: "0.0.0.0"
-mariadb_datadir: /var/lib/mysql
-mariadb_log_dir: /var/log/mysql
-mariadb_pid_file: /run/mysqld/mysqld.pid
+# ── MariaDB Version & Paths ───────────────────────────────────
+mariadb_version:      "10.11"              # MariaDB 10.11 LTS - hỗ trợ đến 2028
+mariadb_port:         3306                 # Port MySQL/MariaDB mặc định
+mariadb_bind_address: "0.0.0.0"           # Lắng nghe tất cả interface - Galera cần giao tiếp qua IP thật
+mariadb_datadir:      /var/lib/mysql       # Thư mục lưu data - nên mount riêng trên SSD/NVMe
+mariadb_log_dir:      /var/log/mysql       # Thư mục chứa error.log, slow.log, binary log
+mariadb_pid_file:     /run/mysqld/mysqld.pid  # File chứa PID của mysqld process
 
-# Galera settings
-galera_cluster_name: vitapay_galera_cluster
-galera_cluster_nodes:
-  - 10.10.3.11
-  - 10.10.3.12
-  - 10.10.3.13
-galera_sst_method: mariabackup
-galera_sst_user: sstuser
-galera_sst_password: "{{ vault_galera_sst_password }}"
+# ── Galera Cluster Settings ───────────────────────────────────
+galera_cluster_name: vitapay_galera_cluster  # Tên cluster - phải giống nhau trên tất cả nodes
+galera_cluster_nodes:                        # Danh sách IP tất cả nodes - dùng cho wsrep_cluster_address
+  - 10.10.3.11                               # db1 - node đầu tiên (bootstrap)
+  - 10.10.3.12                               # db2
+  - 10.10.3.13                               # db3
+galera_sst_method: mariabackup               # SST = State Snapshot Transfer: mariabackup an toàn hơn rsync, không lock
+galera_sst_user:    sstuser                  # User MariaDB dùng để thực hiện SST giữa các nodes
+galera_sst_password: "{{ vault_galera_sst_password }}"  # Password SST user - lưu trong vault
 
-# MariaDB root
-mariadb_root_password: "{{ vault_mariadb_root_password }}"
+# ── MariaDB Authentication ────────────────────────────────────
+mariadb_root_password: "{{ vault_mariadb_root_password }}"  # Root password - chỉ dùng cho admin
 
-# Application databases
+# ── Databases cần tạo ─────────────────────────────────────────
 mariadb_databases:
-  - name: vitapay_core
+  - name: vitapay_core       # DB chính chứa transaction, account, core business
+    collation: utf8mb4_unicode_ci  # Collation hỗ trợ emoji, ký tự đặc biệt
+    encoding: utf8mb4              # UTF-8 4 bytes - hỗ trợ đầy đủ Unicode
+  - name: vitapay_portal     # DB cho portal web (user interface)
     collation: utf8mb4_unicode_ci
     encoding: utf8mb4
-  - name: vitapay_portal
-    collation: utf8mb4_unicode_ci
-    encoding: utf8mb4
-  - name: vitapay_batch
+  - name: vitapay_batch      # DB cho batch jobs (xử lý hàng loạt)
     collation: utf8mb4_unicode_ci
     encoding: utf8mb4
 
+# ── Database Users ────────────────────────────────────────────
 mariadb_users:
-  - name: vitapay_app
-    host: "10.10.%"
+  - name: vitapay_app        # User cho application server kết nối
+    host: "10.10.%"          # Chỉ cho phép từ subnet 10.10.x.x (internal)
     password: "{{ vault_mariadb_app_password }}"
-    priv: "vitapay_core.*:ALL/vitapay_portal.*:ALL/vitapay_batch.*:ALL"
-  - name: vitapay_readonly
+    priv: "vitapay_core.*:ALL/vitapay_portal.*:ALL/vitapay_batch.*:ALL"  # Full quyền 3 DB
+  - name: vitapay_readonly   # User chỉ đọc - dùng cho reporting, analytics
     host: "10.10.%"
     password: "{{ vault_mariadb_readonly_password }}"
     priv: "vitapay_core.*:SELECT/vitapay_portal.*:SELECT/vitapay_batch.*:SELECT"
-  - name: sstuser
-    host: "localhost"
+  - name: sstuser             # User đặc biệt cho Galera SST - đồng bộ node mới
+    host: "localhost"          # Chỉ từ localhost - SST chạy trên cùng máy
     password: "{{ vault_galera_sst_password }}"
-    priv: "*.*:RELOAD,LOCK TABLES,PROCESS,REPLICATION CLIENT"
+    priv: "*.*:RELOAD,LOCK TABLES,PROCESS,REPLICATION CLIENT"  # Quyền tối thiểu để SST
 
-# Performance tuning
-mariadb_innodb_buffer_pool_size: "4G"
-mariadb_innodb_log_file_size: "512M"
-mariadb_innodb_flush_log_at_trx_commit: 2
-mariadb_innodb_flush_method: O_DIRECT
-mariadb_max_connections: 500
-mariadb_query_cache_size: 0
-mariadb_thread_cache_size: 50
+# ── InnoDB Performance Tuning ─────────────────────────────────
+mariadb_innodb_buffer_pool_size:        "4G"   # Cache data+index trong RAM - nên = 70-80% RAM server DB
+mariadb_innodb_log_file_size:         "512M"   # Kích thước redo log - lớn hơn = ít checkpoint = perf tốt hơn
+mariadb_innodb_flush_log_at_trx_commit:   2    # 0=nhanh nhất/không an toàn, 1=an toàn nhất/chậm, 2=cân bằng
+mariadb_innodb_flush_method:       O_DIRECT    # Bypass OS cache - tránh double buffering với InnoDB buffer pool
+mariadb_max_connections:                500    # Số connection đồng thời tối đa - tăng nếu cần
+mariadb_query_cache_size:               0      # Tắt query cache - không hiệu quả với Galera (write heavy)
+mariadb_thread_cache_size:             50      # Cache thread reuse - giảm overhead tạo thread mới
 
-# Firewall for MariaDB
+# ── Firewall Ports DB Servers ─────────────────────────────────
 mariadb_firewall_allowed_networks:
-  - 10.10.0.0/16
+  - 10.10.0.0/16             # Chỉ cho phép internal network kết nối MariaDB
 mariadb_galera_firewall_ports:
-  - 3306   # MariaDB
-  - 4444   # SST
-  - 4567   # Galera replication
-  - 4568   # IST
+  - 3306                     # MySQL/MariaDB client connections
+  - 4444                     # SST (State Snapshot Transfer) - đồng bộ toàn bộ data node mới
+  - 4567                     # Galera replication traffic - write-set replication
+  - 4568                     # IST (Incremental State Transfer) - đồng bộ incremental khi node restart

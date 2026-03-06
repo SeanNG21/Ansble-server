@@ -1,62 +1,59 @@
 ---
 # ============================================================
-# Redis Cluster + Sentinel + HAProxy - Group Variables
+# Redis Cluster + Sentinel + HAProxy Group Variables
+# Topology: 1 Master + 2 Replica + 3 Sentinel + 2 HAProxy
 # ============================================================
 
-redis_version: "7.2"
-redis_port: 6379
-redis_sentinel_port: 26379
-redis_user: redis
-redis_group: redis
-redis_data_dir: /data/redis
-redis_log_dir: /var/log/redis
-redis_config_dir: /etc/redis
+# ── Redis Version & Paths ─────────────────────────────────────
+redis_version:    "7.2"              # Redis 7.2 LTS - hỗ trợ đến 2026
+redis_port:       6379               # Port Redis server mặc định
+redis_sentinel_port: 26379           # Port Redis Sentinel - monitor và failover
+redis_user:       redis              # System user chạy Redis process
+redis_group:      redis              # System group
+redis_data_dir:   /data/redis        # Lưu RDB snapshot và AOF - nên dùng disk nhanh
+redis_log_dir:    /var/log/redis     # Log của Redis server
+redis_config_dir: /etc/redis         # Thư mục chứa redis.conf và sentinel.conf
 
-# Redis auth
-redis_requirepass: "{{ vault_redis_password }}"
-redis_masterauth: "{{ vault_redis_password }}"
+# ── Authentication ────────────────────────────────────────────
+redis_requirepass: "{{ vault_redis_password }}"  # Password bắt buộc cho mọi client kết nối
+redis_masterauth:  "{{ vault_redis_password }}"  # Replica dùng password này để xác thực với master
 
-# Redis memory
-redis_maxmemory: "2gb"
-redis_maxmemory_policy: allkeys-lru
+# ── Memory Management ─────────────────────────────────────────
+redis_maxmemory:        "2gb"        # Giới hạn RAM tối đa Redis được dùng
+redis_maxmemory_policy: allkeys-lru  # Khi đầy memory: xóa key ít dùng nhất (LRU) trong tất cả keys
+# Các policy khác: noeviction (lỗi), volatile-lru (chỉ key có TTL), allkeys-random
 
-# Redis persistence
-redis_save:
-  - "900 1"
-  - "300 10"
-  - "60 10000"
-redis_appendonly: "yes"
-redis_appendfsync: everysec
+# ── Persistence (lưu data xuống disk) ────────────────────────
+redis_save:              # RDB snapshot: "sau N giây nếu có M key thay đổi thì save"
+  - "900 1"              # 15 phút nếu có ít nhất 1 key thay đổi
+  - "300 10"             # 5 phút nếu có ít nhất 10 key thay đổi
+  - "60 10000"           # 1 phút nếu có ít nhất 10000 key thay đổi
+redis_appendonly: "yes"  # Bật AOF - ghi log mọi write command, an toàn hơn RDB
+redis_appendfsync: everysec  # fsync mỗi giây - cân bằng giữa an toàn và performance
+# Các giá trị: always (an toàn nhất/chậm nhất), everysec (khuyến nghị), no (nhanh nhất/ít an toàn)
 
-# Sentinel config
-redis_sentinel_master_name: vitapay_master
-redis_sentinel_master_host: 10.10.5.11
-redis_sentinel_quorum: 2
-redis_sentinel_down_after_ms: 5000
-redis_sentinel_failover_timeout: 10000
-redis_sentinel_parallel_syncs: 1
+# ── Sentinel Configuration ────────────────────────────────────
+redis_sentinel_master_name: vitapay_master  # Tên logical của master - client dùng tên này để tìm master
+redis_sentinel_master_host: 10.10.5.11      # IP master hiện tại - Sentinel sẽ cập nhật khi failover
+redis_sentinel_quorum:      2               # Số Sentinel đồng ý thì mới thực hiện failover (quá bán = 2/3)
+redis_sentinel_down_after_ms: 5000          # Coi master là down sau 5000ms không phản hồi
+redis_sentinel_failover_timeout: 10000      # Timeout cho quá trình failover = 10 giây
+redis_sentinel_parallel_syncs: 1            # Số replica sync với master mới cùng lúc - 1 để tránh quá tải
 
+# Danh sách Sentinel nodes - client kết nối để tìm master hiện tại
 redis_sentinel_nodes:
-  - host: 10.10.5.11
-    port: 26379
-  - host: 10.10.5.12
-    port: 26379
-  - host: 10.10.5.13
-    port: 26379
+  - { host: 10.10.5.11, port: 26379 }   # Sentinel trên redis1
+  - { host: 10.10.5.12, port: 26379 }   # Sentinel trên redis2
+  - { host: 10.10.5.13, port: 26379 }   # Sentinel trên redis3
 
-# HAProxy for Redis
-haproxy_redis_frontend_port: 6380
-haproxy_redis_stats_port: 8404
-haproxy_redis_stats_user: admin
-haproxy_redis_stats_password: "{{ vault_haproxy_stats_password }}"
+# ── HAProxy Load Balancer ─────────────────────────────────────
+haproxy_redis_frontend_port: 6380          # Port HAProxy expose ra ngoài - client kết nối qua đây
+haproxy_redis_stats_port:    8404          # Port trang thống kê HAProxy (web UI)
+haproxy_redis_stats_user:    admin         # Username đăng nhập trang stats
+haproxy_redis_stats_password: "{{ vault_haproxy_stats_password }}"  # Password trang stats
 
+# Danh sách Redis nodes cho HAProxy backend
 redis_nodes:
-  - host: 10.10.5.11
-    port: 6379
-    name: redis1
-  - host: 10.10.5.12
-    port: 6379
-    name: redis2
-  - host: 10.10.5.13
-    port: 6379
-    name: redis3
+  - { host: 10.10.5.11, port: 6379, name: redis1 }  # Master (bình thường)
+  - { host: 10.10.5.12, port: 6379, name: redis2 }  # Replica 1
+  - { host: 10.10.5.13, port: 6379, name: redis3 }  # Replica 2

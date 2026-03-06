@@ -1,60 +1,145 @@
-# Managed by Ansible - roles/redis/templates/redis-master.conf.j2
-# Redis Master Configuration for Vitapay
+# ============================================================
+# Redis Master Configuration - Vitapay Production
+# Host: {{ inventory_hostname }} ({{ ansible_default_ipv4.address }})
+# Managed by Ansible - KHÔNG sửa tay
+# ============================================================
 
-# Network
+# ── Network ───────────────────────────────────────────────────
 bind {{ ansible_default_ipv4.address }} 127.0.0.1
+# Lắng nghe trên IP thật + localhost
+# Không bind 0.0.0.0 - chỉ cho phép kết nối từ IP nội bộ và local
+
 port {{ redis_port }}
+# Port Redis mặc định 6379
+
 protected-mode yes
+# Bật protected mode: từ chối kết nối từ IP ngoài nếu không có password
+# Lớp bảo vệ thứ 2 ngoài firewall
+
 tcp-backlog 511
-timeout 0
-tcp-keepalive 300
+# Queue connection đang chờ accept() - cần tăng nếu nhiều connection đồng thời
+# Không vượt quá /proc/sys/net/core/somaxconn
 
-# Authentication
+timeout 300
+# Giây đóng connection idle - 0 = không bao giờ đóng
+# 300s = 5 phút - dọn dẹp connection zombie từ client crash
+
+tcp-keepalive 60
+# Gửi TCP keepalive mỗi 60 giây để phát hiện client disconnect
+
+# ── Authentication ────────────────────────────────────────────
 requirepass {{ redis_requirepass }}
-masterauth {{ redis_masterauth }}
+# Password bắt buộc cho mọi client - dùng lệnh AUTH trước khi thao tác
+# Để trống = không cần xác thực (KHÔNG dùng trong production)
 
-# General
-daemonize no
-supervised systemd
-loglevel notice
-logfile {{ redis_log_dir }}/redis-server.log
-databases 16
-
-# Persistence
-dir {{ redis_data_dir }}
-{% for save_rule in redis_save %}
-save {{ save_rule }}
-{% endfor %}
-stop-writes-on-bgsave-error yes
-rdbcompression yes
-rdbchecksum yes
-dbfilename dump.rdb
-
-# AOF
-appendonly {{ redis_appendonly }}
-appendfilename "appendonly.aof"
-appendfsync {{ redis_appendfsync }}
-no-appendfsync-on-rewrite no
-auto-aof-rewrite-percentage 100
-auto-aof-rewrite-min-size 64mb
-aof-load-truncated yes
-
-# Memory
+# ── Memory Management ─────────────────────────────────────────
 maxmemory {{ redis_maxmemory }}
+# Giới hạn RAM tối đa Redis được sử dụng
+# Khi đạt giới hạn, áp dụng maxmemory-policy để xử lý
+
 maxmemory-policy {{ redis_maxmemory_policy }}
+# Chính sách khi hết memory:
+# allkeys-lru     : xóa key ít dùng nhất trong TẤT CẢ keys (dùng Redis như cache)
+# volatile-lru    : xóa key ít dùng nhất trong keys CÓ TTL
+# allkeys-random  : xóa key ngẫu nhiên
+# volatile-ttl    : xóa key sắp hết hạn nhất
+# noeviction      : trả lỗi khi thêm data mới (dùng Redis như database)
 
-# Slow log
-slowlog-log-slower-than 10000
-slowlog-max-len 128
+# ── Persistence - RDB Snapshot ────────────────────────────────
+{% for rule in redis_save %}
+save {{ rule }}
+{% endfor %}
+# Ghi snapshot ra disk theo điều kiện: "save <giây> <số_key_thay_đổi>"
+# Snapshot lưu tại: {{ redis_data_dir }}/dump.rdb
+# RDB tốt cho backup, recovery nhanh, nhưng có thể mất data giữa 2 lần save
 
-# Security
+dbfilename dump.rdb
+# Tên file RDB snapshot
+
+dir {{ redis_data_dir }}
+# Thư mục lưu RDB và AOF - nên là mount riêng trên disk nhanh
+
+# ── Persistence - AOF (Append Only File) ─────────────────────
+appendonly {{ redis_appendonly }}
+# yes: ghi mọi write command vào file AOF - an toàn hơn RDB
+# Kết hợp RDB + AOF: recovery dùng AOF (đầy đủ hơn), RDB để backup nhanh
+
+appendfilename "appendonly.aof"
+# Tên file AOF
+
+appendfsync {{ redis_appendfsync }}
+# always    : fsync sau mỗi lệnh - an toàn nhất, rất chậm
+# everysec  : fsync mỗi giây - cân bằng tốt, mất tối đa 1 giây data nếu crash
+# no        : để OS quyết định - nhanh nhất, có thể mất nhiều data
+
+no-appendfsync-on-rewrite yes
+# yes: không fsync AOF khi đang rewrite (BGREWRITEAOF) - tránh I/O spike
+# Chấp nhận mất tối đa buffer_size data trong thời gian rewrite
+
+auto-aof-rewrite-percentage 100
+# Trigger rewrite AOF khi file lớn gấp 100% so với lần rewrite trước
+# Mục đích: nén AOF, loại bỏ lệnh redundant (SET key nhiều lần → giữ SET cuối)
+
+auto-aof-rewrite-min-size 64mb
+# Chỉ rewrite khi file AOF đạt ít nhất 64MB - tránh rewrite liên tục lúc đầu
+
+# ── Replication ───────────────────────────────────────────────
+# Master không cần replicaof
+# Replica tự động connect khi được cấu hình replicaof
+
+repl-diskless-sync no
+# no: master ghi RDB ra disk trước, rồi gửi cho replica (an toàn hơn)
+# yes: streaming trực tiếp RAM → network → replica (nhanh hơn, cần RAM)
+
+repl-diskless-sync-delay 5
+# Giây chờ sau khi có replica đầu tiên connect trước khi bắt đầu sync
+# Để các replica khác cùng join một lần, tránh nhiều sync song song
+
+repl-backlog-size 10mb
+# Backlog buffer lưu write commands cho replica bị lag
+# Replica reconnect trong window này → dùng partial resync (nhanh)
+# Ngoài window → full resync (chậm, tốn tài nguyên)
+
+repl-backlog-ttl 3600
+# Giây giữ backlog sau khi không còn replica nào kết nối (1 giờ)
+
+# ── Lazy Freeing ──────────────────────────────────────────────
+lazyfree-lazy-eviction yes
+# yes: xóa key async trong background khi evict - tránh blocking
+lazyfree-lazy-expire yes
+# yes: xóa key hết TTL async - không block main thread
+lazyfree-lazy-server-del yes
+# yes: DEL lớn (LRANGE, HGETALL) chạy async
+
+# ── Security - Disable Dangerous Commands ─────────────────────
 rename-command FLUSHALL ""
-rename-command FLUSHDB ""
-rename-command DEBUG ""
-rename-command CONFIG "VITAPAY_CONFIG_{{ 9999 | random }}"
+# Vô hiệu hóa FLUSHALL - xóa toàn bộ data mọi DB, thảm họa nếu bị gọi nhầm
 
-# Latency
-latency-monitor-threshold 100
+rename-command FLUSHDB  ""
+# Vô hiệu hóa FLUSHDB - xóa toàn bộ data DB hiện tại
 
-# Notify
-notify-keyspace-events ""
+rename-command DEBUG    ""
+# Vô hiệu hóa DEBUG - có thể crash Redis, dùng để exploit
+
+rename-command CONFIG   "VITAPAY_CONFIG_{{ inventory_hostname | upper }}"
+# Đổi tên CONFIG thành tên bí mật - tránh thay đổi config không phép
+# Ansible vẫn có thể dùng nếu biết tên mới
+
+# ── Logging ───────────────────────────────────────────────────
+loglevel notice
+# debug   : rất chi tiết - chỉ dùng debug
+# verbose : hơi chi tiết
+# notice  : thông tin quan trọng - phù hợp production
+# warning : chỉ cảnh báo và lỗi
+
+logfile {{ redis_log_dir }}/redis-server.log
+# Ghi log ra file - không dùng stdout vì chạy daemon
+
+# ── Slow Log ──────────────────────────────────────────────────
+slowlog-log-slower-than 10000
+# Ghi lệnh vào slow log nếu chạy > 10000 microseconds = 10ms
+# -1 = tắt slow log, 0 = log mọi lệnh
+
+slowlog-max-len 128
+# Giữ tối đa 128 entry trong slow log (in-memory, LIFO)
+# Xem bằng: redis-cli SLOWLOG GET 10

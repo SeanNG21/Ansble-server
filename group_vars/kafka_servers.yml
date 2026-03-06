@@ -1,60 +1,65 @@
 ---
 # ============================================================
-# Kafka Cluster - Group Variables
+# Kafka Cluster Group Variables
+# Áp dụng cho: kafka1 (10.10.4.11), kafka2 (10.10.4.12), kafka3 (10.10.4.13)
 # ============================================================
 
-kafka_version: "3.6.1"
-kafka_scala_version: "2.13"
-kafka_install_dir: /opt/kafka
-kafka_data_dir: /data/kafka
-kafka_log_dir: /var/log/kafka
-kafka_port: 9092
-kafka_jmx_port: 9999
-kafka_user: kafka
-kafka_group: kafka
+# ── Kafka Version & Paths ─────────────────────────────────────
+kafka_version:        "3.6.1"      # Kafka 3.6.1 - stable, hỗ trợ KRaft mode
+kafka_scala_version:  "2.13"       # Scala version build - 2.13 là phiên bản mới nhất
+kafka_install_dir:    /opt/kafka   # Thư mục cài đặt binary Kafka
+kafka_data_dir:       /data/kafka  # Thư mục lưu partition data - nên dùng disk riêng
+kafka_log_dir:        /var/log/kafka  # Log của Kafka broker (không phải topic data)
+kafka_port:           9092         # Port client kết nối Kafka broker (producers, consumers)
+kafka_jmx_port:       9999         # Port JMX monitoring - Prometheus JMX Exporter kết nối vào đây
+kafka_user:           kafka        # System user chạy Kafka broker
+kafka_group:          kafka        # System group
 
-# Zookeeper connection for Kafka
+# ── Zookeeper Connection ──────────────────────────────────────
 kafka_zookeeper_connect: "10.10.3.11:2181,10.10.3.12:2181,10.10.3.13:2181"
+# Kafka dùng Zookeeper để lưu metadata cluster, leader election
+# Kết nối tới cả 3 nodes ZK để HA - nếu 1 ZK node down vẫn hoạt động
 
-# Kafka brokers list
-kafka_brokers:
-  - id: 1
-    host: 10.10.4.11
-  - id: 2
-    host: 10.10.4.12
-  - id: 3
-    host: 10.10.4.13
+# ── Broker List ───────────────────────────────────────────────
+kafka_brokers:                     # Danh sách brokers trong cluster
+  - { id: 1, host: 10.10.4.11 }   # broker.id=1 - ID phải unique, không đổi sau khi set
+  - { id: 2, host: 10.10.4.12 }   # broker.id=2
+  - { id: 3, host: 10.10.4.13 }   # broker.id=3
 
-# Performance settings
-kafka_heap_size: "2G"
-kafka_num_network_threads: 6
-kafka_num_io_threads: 8
-kafka_socket_send_buffer_bytes: 102400
-kafka_socket_receive_buffer_bytes: 102400
-kafka_socket_request_max_bytes: 104857600
-kafka_num_partitions: 3
-kafka_default_replication_factor: 3
-kafka_min_insync_replicas: 2
-kafka_log_retention_hours: 168
-kafka_log_retention_bytes: 10737418240
-kafka_log_segment_bytes: 1073741824
-kafka_offsets_topic_replication_factor: 3
+# ── JVM & Performance ─────────────────────────────────────────
+kafka_heap_size:                  "2G"   # Heap cho Kafka broker JVM - 2-4G thường đủ
+kafka_num_network_threads:          6    # Thread xử lý network I/O - tăng nếu network là bottleneck
+kafka_num_io_threads:               8    # Thread xử lý disk I/O - nên >= số disk
+kafka_socket_send_buffer_bytes:  102400  # Buffer gửi socket (100KB) - tuning cho network throughput
+kafka_socket_receive_buffer_bytes: 102400  # Buffer nhận socket (100KB)
+kafka_socket_request_max_bytes: 104857600  # Kích thước message tối đa (100MB) - giới hạn producer
 
-# Topics to create after cluster is up
+# ── Topic Defaults ────────────────────────────────────────────
+kafka_num_partitions:           3    # Số partition mặc định - song song hóa consumer, tăng throughput
+kafka_default_replication_factor: 3  # Số bản sao mỗi partition - 3 node thì đặt 3 để HA tốt nhất
+kafka_min_insync_replicas:      2    # Tối thiểu 2 replica phải confirm write → chịu mất 1 broker
+kafka_offsets_topic_replication_factor: 3  # Replication của __consumer_offsets topic (internal)
+
+# ── Retention ─────────────────────────────────────────────────
+kafka_log_retention_hours:  168     # Giữ message 168 giờ = 7 ngày trước khi xóa
+kafka_log_retention_bytes:  10737418240  # Giữ tối đa 10GB data/partition, xóa segment cũ nhất
+kafka_log_segment_bytes:    1073741824   # Kích thước mỗi segment file = 1GB
+
+# ── Vitapay Topics ────────────────────────────────────────────
 kafka_topics:
-  - name: vitapay.transactions
-    partitions: 6
-    replication_factor: 3
-    retention_ms: 604800000
-  - name: vitapay.notifications
+  - name: vitapay.transactions      # Topic xử lý giao dịch thanh toán - throughput cao nhất
+    partitions: 6                   # 6 partitions → tối đa 6 consumer song song
+    replication_factor: 3           # Mỗi partition có 3 bản sao
+    retention_ms: 604800000         # Giữ 7 ngày = 604800000ms
+  - name: vitapay.notifications     # Topic gửi thông báo: email, SMS, push notification
     partitions: 3
     replication_factor: 3
-    retention_ms: 86400000
-  - name: vitapay.audit
+    retention_ms: 86400000          # Giữ 1 ngày = 86400000ms (notification không cần lâu)
+  - name: vitapay.audit             # Topic audit log - lưu lại mọi hành động quan trọng
     partitions: 3
     replication_factor: 3
-    retention_ms: 2592000000
-  - name: vitapay.batch.jobs
+    retention_ms: 2592000000        # Giữ 30 ngày = compliance requirement
+  - name: vitapay.batch.jobs        # Topic trigger batch jobs
     partitions: 3
     replication_factor: 3
-    retention_ms: 259200000
+    retention_ms: 259200000         # Giữ 3 ngày = 259200000ms

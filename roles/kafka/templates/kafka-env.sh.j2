@@ -1,14 +1,57 @@
 #!/bin/bash
-# Managed by Ansible - roles/kafka/templates/kafka-env.sh.j2
-# Kafka JVM Environment
+# ============================================================
+# Kafka JVM & Environment Configuration
+# Managed by Ansible - KHÔNG sửa tay
+# ============================================================
 
-export KAFKA_HEAP_OPTS="-Xmx{{ kafka_heap_size }} -Xms{{ kafka_heap_size }}"
-export KAFKA_JVM_PERFORMANCE_OPTS="-server \
-  -XX:+UseG1GC \
-  -XX:MaxGCPauseMillis=20 \
-  -XX:InitiatingHeapOccupancyPercent=35 \
-  -XX:+ExplicitGCInvokesConcurrent \
-  -Djava.awt.headless=true \
-  -XX:+HeapDumpOnOutOfMemoryError \
-  -XX:HeapDumpPath={{ kafka_log_dir }}"
-export LOG_DIR={{ kafka_log_dir }}
+# ── Heap Memory ───────────────────────────────────────────────
+export KAFKA_HEAP_OPTS="-Xms{{ kafka_heap_size }} -Xmx{{ kafka_heap_size }}"
+# -Xms = -Xmx = {{ kafka_heap_size }}: heap cố định, không resize
+# Tránh GC khi JVM expand heap (pause dài), cũng tránh shrink (trả OS)
+# 2-4G thường đủ cho broker vừa. Tăng nếu nhiều partition/topic
+
+export KAFKA_JVM_PERFORMANCE_OPTS="
+  -XX:+UseG1GC
+  -XX:MaxGCPauseMillis=20
+  -XX:InitiatingHeapOccupancyPercent=35
+  -XX:+ExplicitGCInvokesConcurrent
+  -XX:+HeapDumpOnOutOfMemoryError
+  -XX:HeapDumpPath={{ kafka_log_dir }}/kafka-heap-dump.hprof
+  -XX:+DisableExplicitGC
+  -Djava.awt.headless=true"
+
+# UseG1GC                        : G1 GC - low pause, phù hợp Kafka cần throughput cao
+# MaxGCPauseMillis=20            : Target 20ms GC pause - tránh producer/consumer timeout
+# InitiatingHeapOccupancyPercent=35: Bắt đầu concurrent GC sớm để tránh full GC
+# ExplicitGCInvokesConcurrent    : Dùng concurrent GC khi code gọi System.gc()
+# HeapDumpOnOutOfMemoryError     : Dump heap khi OOM để debug
+# DisableExplicitGC              : Tắt System.gc() từ external code (vd: RMI GC hint)
+# headless=true                  : Không cần display server
+
+# ── JMX Monitoring ────────────────────────────────────────────
+export JMX_PORT="{{ kafka_jmx_port }}"
+# Port JMX = 9999 - Prometheus JMX Exporter connect vào để scrape metrics
+# Metrics quan trọng: UnderReplicatedPartitions, OfflinePartitionsCount, BytesInPerSec
+
+export KAFKA_JMX_OPTS="
+  -Dcom.sun.management.jmxremote
+  -Dcom.sun.management.jmxremote.authenticate=false
+  -Dcom.sun.management.jmxremote.ssl=false
+  -Dcom.sun.management.jmxremote.port={{ kafka_jmx_port }}
+  -Dcom.sun.management.jmxremote.rmi.port={{ kafka_jmx_port }}
+  -Djava.rmi.server.hostname={{ ansible_default_ipv4.address }}"
+
+# jmxremote.authenticate=false  : Tắt auth - chỉ an toàn khi firewall đã chặn
+# jmxremote.ssl=false           : Tắt SSL JMX - network internal không cần
+# rmi.port = jmx.port           : Dùng cùng port để không cần mở thêm port firewall
+# server.hostname               : Bind JMX tới IP cụ thể - tránh bind 0.0.0.0
+
+# ── Log Directory ─────────────────────────────────────────────
+export LOG_DIR="{{ kafka_log_dir }}"
+# Thư mục log Kafka process (không phải topic data)
+# Chứa: server.log, controller.log, state-change.log, kafka-request.log
+
+# ── GC Logging ────────────────────────────────────────────────
+export KAFKA_GC_LOG_OPTS="-Xlog:gc*:file={{ kafka_log_dir }}/kafka-gc.log:time,uptime:filecount=5,filesize=50m"
+# Ghi GC log chi tiết vào file - rotate khi đạt 50MB, giữ 5 files
+# Dùng để phân tích GC pressure, tuning heap size

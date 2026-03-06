@@ -1,63 +1,175 @@
-; Managed by Ansible - PHP {{ php_version }} Configuration
+; ============================================================
+; PHP {{ php_version }} Configuration - Vitapay Production
+; Managed by Ansible - KHÔNG sửa tay
+; ============================================================
+
 [PHP]
 engine = On
-short_open_tag = Off
-precision = 14
-output_buffering = 4096
-zlib.output_compression = Off
-implicit_flush = Off
-serialize_precision = -1
-disable_functions = exec,passthru,shell_exec,system,proc_open,popen,parse_ini_file,show_source
-disable_classes =
-zend.enable_gc = On
-expose_php = Off
-max_execution_time = 120
-max_input_time = 120
-memory_limit = 256M
-error_reporting = E_ALL & ~E_DEPRECATED & ~E_STRICT
-display_errors = Off
-display_startup_errors = Off
-log_errors = On
-log_errors_max_len = 1024
-ignore_repeated_errors = Off
-ignore_repeated_source = Off
-report_memleaks = On
-html_errors = Off
-variables_order = "GPCS"
-request_order = "GP"
-register_argc_argv = Off
-auto_globals_jit = On
-post_max_size = 50M
-auto_prepend_file =
-auto_append_file =
-default_mimetype = "text/html"
-default_charset = "UTF-8"
-doc_root =
-user_dir =
-enable_dl = Off
-file_uploads = On
-upload_max_filesize = 50M
-max_file_uploads = 20
-allow_url_fopen = On
-allow_url_include = Off
-default_socket_timeout = 60
+; Bật PHP engine - Off sẽ tắt toàn bộ PHP (hiếm khi cần)
 
+short_open_tag = Off
+; Off: yêu cầu dùng <?php đầy đủ, không cho <?
+; Tránh xung đột với XML <?xml?> và code không portable
+
+precision = 14
+; Số chữ số thập phân khi convert float sang string
+; Quan trọng với tính toán tiền tệ - nên dùng BC Math thay vì float
+
+output_buffering = 4096
+; Buffer output 4KB trước khi gửi - tăng performance, cho phép set header sau
+; Off: gửi output ngay lập tức (cần cho streaming, SSE)
+
+zlib.output_compression = Off
+; Tắt - để Nginx xử lý nén gzip tốt hơn
+
+implicit_flush = Off
+; Off: PHP tự quản lý buffer - không flush sau mỗi lệnh echo
+; On: flush ngay (rất chậm)
+
+serialize_precision = -1
+; -1: dùng precision tối thiểu để có thể deserialize chính xác (PHP 7.1+)
+; Quan trọng: đảm bảo JSON float không bị mất precision
+
+disable_functions = exec,passthru,shell_exec,system,proc_open,popen,parse_ini_file,show_source
+; Vô hiệu hóa functions nguy hiểm - ngăn RCE (Remote Code Execution)
+; exec/system/shell_exec: chạy lệnh OS - không được phép trên web app
+; parse_ini_file/show_source: đọc file tùy ý - information disclosure
+
+disable_classes =
+; Vô hiệu hóa class cụ thể - để trống, dùng disable_functions thay thế
+
+zend.enable_gc = On
+; Bật Garbage Collector vòng tròn (circular reference) - tránh memory leak
+
+expose_php = Off
+; Ẩn thông tin version PHP trong HTTP header X-Powered-By
+; Tránh lộ thông tin phiên bản cho attacker
+
+; ── Execution Limits ──────────────────────────────────────────
+max_execution_time = 120
+; Thời gian tối đa chạy script (giây) - 0 = không giới hạn (KHÔNG dùng production)
+; 120s: đủ cho API nặng, tránh script treo vô tận
+
+max_input_time = 120
+; Thời gian tối đa parse input (POST data, upload) = 120 giây
+
+memory_limit = 256M
+; RAM tối đa mỗi PHP process được dùng
+; Tăng nếu xử lý file lớn, giảm nếu nhiều process concurrent
+
+; ── Error Handling ────────────────────────────────────────────
+error_reporting = E_ALL & ~E_DEPRECATED & ~E_STRICT
+; Báo cáo mọi lỗi trừ deprecated và strict - phù hợp production
+; Development: E_ALL (bao gồm deprecated)
+
+display_errors = Off
+; Off: KHÔNG hiện lỗi trên browser - production bắt buộc
+; On: chỉ dùng development - lỗi production lộ code/path/config
+
+display_startup_errors = Off
+; Ẩn lỗi khi PHP khởi động - không bao giờ hiện trên production
+
+log_errors = On
+; Ghi lỗi vào log file - production luôn bật
+
+log_errors_max_len = 1024
+; Độ dài tối đa mỗi dòng error log (bytes)
+; Tăng nếu stack trace bị cắt ngắn
+
+html_errors = Off
+; Off: log lỗi dạng plain text - dễ parse bằng script
+
+; ── Input Handling ────────────────────────────────────────────
+variables_order = "GPCS"
+; Thứ tự populate biến $_ENV: GET, POST, Cookie, Server (không có Environment)
+; Bỏ E (Environment) để tránh lộ biến môi trường OS
+
+request_order = "GP"
+; Thứ tự $_REQUEST: GET trước POST - POST override GET cùng tên
+
+register_argc_argv = Off
+; Tắt $argc, $argv trong web request - chỉ cần trong CLI
+
+auto_globals_jit = On
+; Khởi tạo $_SERVER, $_ENV, $_REQUEST khi dùng (JIT) thay vì lúc đầu
+; Tăng performance khi script không dùng hết các superglobals
+
+; ── File Upload ───────────────────────────────────────────────
+post_max_size = 50M
+; Kích thước tối đa toàn bộ POST request = 50MB
+; Phải >= upload_max_filesize
+
+file_uploads = On
+; Cho phép upload file - cần cho các tính năng upload
+
+upload_max_filesize = 50M
+; Kích thước tối đa mỗi file upload = 50MB (đồng bộ với Nginx client_max_body_size)
+
+max_file_uploads = 20
+; Số file upload tối đa trong 1 request
+
+; ── URL & Network ─────────────────────────────────────────────
+allow_url_fopen = On
+; Cho phép fopen() với URL (http://, ftp://) - cần cho HTTP client đơn giản
+
+allow_url_include = Off
+; Cấm include/require từ URL - lỗ hổng RFI (Remote File Inclusion) nghiêm trọng
+
+default_socket_timeout = 60
+; Timeout socket khi dùng stream functions (HTTP, FTP client) = 60 giây
+
+; ── Date & Timezone ───────────────────────────────────────────
 [Date]
 date.timezone = {{ timezone }}
+; Timezone PHP - phải khớp với timezone OS để log timestamp nhất quán
+; Asia/Ho_Chi_Minh = UTC+7
 
+; ── Session (dùng Redis) ──────────────────────────────────────
 [Session]
 session.save_handler = redis
-session.save_path = "tcp://127.0.0.1:6379?auth={{ vault_redis_password }}"
-session.gc_maxlifetime = 1440
-session.cookie_httponly = On
-session.cookie_secure = On
-session.use_strict_mode = On
+; Lưu session trong Redis thay vì file system
+; Lợi ích: share session giữa nhiều API server (stateless scaling)
 
+session.save_path = "tcp://127.0.0.1:6379?auth={{ vault_redis_password }}"
+; Kết nối Redis local (local cache) để lưu session
+; auth=: password Redis - khớp với requirepass trong redis.conf
+
+session.gc_maxlifetime = 1440
+; Session hết hạn sau 1440 giây = 24 phút không hoạt động
+
+session.cookie_httponly = On
+; Session cookie không accessible từ JavaScript - chống XSS session theft
+
+session.cookie_secure = On
+; Session cookie chỉ gửi qua HTTPS - không gửi qua HTTP
+
+session.use_strict_mode = On
+; Không chấp nhận session ID do client tự tạo - chống Session Fixation attack
+
+; ── OPcache ───────────────────────────────────────────────────
 [opcache]
 opcache.enable = 1
+; Bật OPcache - cache compiled bytecode PHP trong RAM
+; Tăng tốc 2-5x, giảm CPU đáng kể
+
 opcache.enable_cli = 0
+; Tắt OPcache cho PHP CLI - CLI ít lặp code, không cần cache
+
 opcache.memory_consumption = 128
+; RAM dành cho OPcache = 128MB - tăng nếu codebase lớn
+
 opcache.interned_strings_buffer = 8
+; Buffer intern string (tên hàm, tên biến) = 8MB
+; Giảm memory duplicate string literals
+
 opcache.max_accelerated_files = 10000
+; Số file PHP tối đa được cache - đặt >= số file PHP trong project
+; Kiểm tra: find /opt/vitapay -name "*.php" | wc -l
+
 opcache.revalidate_freq = 2
+; Kiểm tra file PHP thay đổi mỗi 2 giây - 0 = không kiểm tra (production)
+; Development: 0 để reload ngay khi sửa code
+
 opcache.fast_shutdown = 1
+; Tắt nhanh tại cuối request - không free từng block, để OS tự thu hồi
+; Tăng throughput request per second

@@ -1,70 +1,90 @@
-# Managed by Ansible - roles/mariadb/templates/server.cnf.j2
-# MariaDB Server Configuration for Vitapay
+# ============================================================
+# MariaDB Server Configuration - Vitapay Production
+# Managed by Ansible - KHÔNG sửa tay
+# ============================================================
 
 [mysqld]
-# Basic settings
-bind-address           = {{ mariadb_bind_address }}
-port                   = {{ mariadb_port }}
-datadir                = {{ mariadb_datadir }}
-socket                 = /var/run/mysqld/mysqld.sock
-pid-file               = {{ mariadb_pid_file }}
+# ── Basic Settings ────────────────────────────────────────────
+bind-address    = {{ mariadb_bind_address }}  # 0.0.0.0: lắng nghe mọi interface (Galera cần IP thật)
+port            = {{ mariadb_port }}          # Port MySQL mặc định 3306
+datadir         = {{ mariadb_datadir }}       # Thư mục lưu data - nên là mount riêng SSD/NVMe
+socket          = /var/run/mysqld/mysqld.sock # Unix socket - local connection nhanh hơn TCP
+pid-file        = {{ mariadb_pid_file }}      # File lưu PID của mysqld - systemd dùng để quản lý
 
-# Character set
-character-set-server   = utf8mb4
-collation-server       = utf8mb4_unicode_ci
-init-connect           = 'SET NAMES utf8mb4'
+# ── Character Set ─────────────────────────────────────────────
+character-set-server = utf8mb4               # UTF-8 4 bytes - hỗ trợ emoji, ký tự CJK, tiếng Việt đầy đủ
+collation-server     = utf8mb4_unicode_ci    # So sánh không phân biệt hoa/thường, hỗ trợ Unicode chuẩn
+init-connect         = 'SET NAMES utf8mb4'   # Ép mọi connection dùng utf8mb4
 
-# InnoDB settings
+# ── InnoDB Storage Engine ─────────────────────────────────────
 innodb_buffer_pool_size       = {{ mariadb_innodb_buffer_pool_size }}
+# Buffer pool: vùng cache chính cho data+index trong RAM
+# Rule of thumb: 70-80% RAM của DB server
+# Ví dụ server 8GB RAM → đặt 6G
+
 innodb_buffer_pool_instances  = 4
+# Chia buffer pool thành 4 instance để giảm contention khi nhiều thread truy cập đồng thời
+
 innodb_log_file_size          = {{ mariadb_innodb_log_file_size }}
+# Redo log file size - lớn hơn = ít checkpoint flush = tốt hơn cho write heavy workload
+# Nhưng nếu crash, recovery sẽ lâu hơn. 512M là điểm cân bằng tốt
+
 innodb_flush_log_at_trx_commit = {{ mariadb_innodb_flush_log_at_trx_commit }}
-innodb_flush_method           = {{ mariadb_innodb_flush_method }}
-innodb_file_per_table         = ON
-innodb_io_capacity            = 2000
-innodb_io_capacity_max        = 4000
-innodb_read_io_threads        = 8
-innodb_write_io_threads       = 8
-innodb_lock_wait_timeout      = 50
+# 1 = fsync sau mỗi transaction commit - an toàn nhất, chậm nhất (ACID full)
+# 2 = ghi vào OS buffer, fsync mỗi giây - tốt cho Galera (cluster đã có replication HA)
+# 0 = không fsync, flush mỗi giây - nhanh nhất, mất data nếu mysqld crash
 
-# Connection settings
-max_connections        = {{ mariadb_max_connections }}
-thread_cache_size      = {{ mariadb_thread_cache_size }}
-wait_timeout           = 28800
-interactive_timeout    = 28800
-connect_timeout        = 10
+innodb_flush_method            = {{ mariadb_innodb_flush_method }}
+# O_DIRECT: bypass OS page cache, ghi thẳng xuống disk
+# Tránh double buffering: InnoDB buffer pool + OS cache → tiết kiệm RAM
 
-# Query cache (disable for Galera)
-query_cache_type       = 0
-query_cache_size       = {{ mariadb_query_cache_size }}
+innodb_file_per_table          = ON
+# Mỗi table lưu trong 1 file riêng (.ibd) - dễ quản lý, TRUNCATE trả disk về OS
 
-# Logging
-log_error              = {{ mariadb_log_dir }}/error.log
-slow_query_log         = ON
-slow_query_log_file    = {{ mariadb_log_dir }}/slow.log
-long_query_time        = 2
-log_queries_not_using_indexes = OFF
-general_log            = OFF
+innodb_io_capacity             = 2000   # IOPS ước tính của disk - InnoDB dùng để điều chỉnh background I/O
+innodb_io_capacity_max         = 4000   # IOPS tối đa khi cần flush gấp
+innodb_read_io_threads         = 8      # Thread đọc I/O background - tăng nếu nhiều đọc ngẫu nhiên
+innodb_write_io_threads        = 8      # Thread ghi I/O background
+innodb_lock_wait_timeout       = 50     # Giây chờ lock trước khi deadlock error - 50s đủ cho batch job
 
-# Binary log (required for Galera)
-log_bin                = {{ mariadb_log_dir }}/mysql-bin
-binlog_format          = ROW
-expire_logs_days       = 7
-max_binlog_size        = 100M
+# ── Connections ───────────────────────────────────────────────
+max_connections      = {{ mariadb_max_connections }}  # Connection pool tối đa - mỗi connection ~1MB RAM
+thread_cache_size    = {{ mariadb_thread_cache_size }} # Cache thread reuse - giảm overhead tạo thread mới
+wait_timeout         = 28800   # Giây trước khi đóng connection idle (8 giờ - phù hợp connection pool)
+interactive_timeout  = 28800   # Timeout cho interactive session (mysql CLI)
+connect_timeout      = 10      # Giây timeout khi thiết lập connection mới
 
-# Performance
-tmp_table_size         = 64M
-max_heap_table_size    = 64M
-join_buffer_size       = 4M
-sort_buffer_size       = 4M
-read_buffer_size       = 2M
-read_rnd_buffer_size   = 4M
+# ── Query Cache ───────────────────────────────────────────────
+query_cache_type     = 0       # Tắt hoàn toàn - query cache gây lock toàn cục, hại hơn lợi với Galera
+query_cache_size     = {{ mariadb_query_cache_size }}  # = 0: không cấp phát RAM cho query cache
 
-# Security
-local-infile           = 0
-skip-symbolic-links    = yes
+# ── Logging ───────────────────────────────────────────────────
+log_error            = {{ mariadb_log_dir }}/error.log      # Log lỗi MariaDB - xem khi có vấn đề
+slow_query_log       = ON                                    # Bật slow query log để tìm query cần tối ưu
+slow_query_log_file  = {{ mariadb_log_dir }}/slow.log        # File lưu slow query
+long_query_time      = 2        # Query chạy > 2 giây thì ghi vào slow log
+log_queries_not_using_indexes = OFF  # OFF: không log query không dùng index (quá nhiều log lúc đầu)
+general_log          = OFF      # OFF: không log mọi query (rất tốn disk, chỉ bật khi debug)
+
+# ── Binary Log (bắt buộc cho Galera) ─────────────────────────
+log_bin              = {{ mariadb_log_dir }}/mysql-bin   # Prefix file binlog - Galera dùng ROW format
+binlog_format        = ROW      # ROW: log từng row thay đổi - an toàn nhất với Galera, không gây non-deterministic
+expire_logs_days     = 7        # Tự xóa binlog sau 7 ngày - tránh đầy disk
+max_binlog_size      = 100M     # Rotate sang file mới khi binlog đạt 100MB
+
+# ── Buffer & Sort ─────────────────────────────────────────────
+tmp_table_size        = 64M     # Kích thước bảng tạm trong bộ nhớ - quá giới hạn → ghi disk
+max_heap_table_size   = 64M     # Kích thước bảng MEMORY tối đa
+join_buffer_size      = 4M      # Buffer cho JOIN không dùng index - tăng nếu nhiều join phức tạp
+sort_buffer_size      = 4M      # Buffer cho ORDER BY, GROUP BY
+read_buffer_size      = 2M      # Buffer cho full scan sequential
+read_rnd_buffer_size  = 4M      # Buffer đọc sau sort (random access) - giảm disk read
+
+# ── Security ──────────────────────────────────────────────────
+local-infile          = 0       # Tắt LOAD DATA LOCAL INFILE - ngăn đọc file tùy ý trên client
+skip-symbolic-links   = yes     # Không theo symlink cho table files - chống directory traversal
 
 [client]
 port     = {{ mariadb_port }}
 socket   = /var/run/mysqld/mysqld.sock
-default-character-set = utf8mb4
+default-character-set = utf8mb4  # Client mặc định dùng utf8mb4

@@ -1,93 +1,104 @@
 # ============================================================
-# Vitapay HCI Infrastructure - Production Inventory
+# Vitapay Production Inventory
 # ============================================================
 
-# ── Setup / Management Servers ──────────────────────────────
+# ── Setup / Management Servers ────────────────────────────────
+# Ansible chạy từ đây để quản lý toàn bộ cluster
 [setup_servers]
-sys-setup1  ansible_host=10.10.0.11  node_id=1
-sys-setup2  ansible_host=10.10.0.12  node_id=2
+sys-setup1 ansible_host=10.10.0.11  # Management node 1 - primary
+sys-setup2 ansible_host=10.10.0.12  # Management node 2 - backup
 
-# ── Portal Servers ───────────────────────────────────────────
+# ── Portal Servers ────────────────────────────────────────────
+# Web frontend, Node.js/PHP, Nginx reverse proxy
 [portal_servers]
-portal1     ansible_host=10.10.1.11  node_id=1
-portal2     ansible_host=10.10.1.12  node_id=2
+portal1 ansible_host=10.10.1.11 node_id=1  # Portal node 1 - Keepalived MASTER
+portal2 ansible_host=10.10.1.12 node_id=2  # Portal node 2 - Keepalived BACKUP
 
-# ── API Servers ──────────────────────────────────────────────
+# ── API Servers ───────────────────────────────────────────────
+# Spring Boot Java API, PHP-FPM, Nginx, Keepalived VIP=10.10.2.10
 [api_servers]
-api1        ansible_host=10.10.2.11  node_id=1
-api2        ansible_host=10.10.2.12  node_id=2
+api1 ansible_host=10.10.2.11 node_id=1  # API node 1 - Keepalived MASTER (priority 110)
+api2 ansible_host=10.10.2.12 node_id=2  # API node 2 - Keepalived BACKUP (priority 100)
 
-# ── Database Servers (MariaDB Galera Cluster) ─────────────────
+# ── Database Servers ──────────────────────────────────────────
+# MariaDB Galera 3-node cluster + Zookeeper co-located
 [db_servers]
-db1         ansible_host=10.10.3.11  node_id=1  galera_node_name=db1  galera_bootstrap=true
-db2         ansible_host=10.10.3.12  node_id=2  galera_node_name=db2  galera_bootstrap=false
-db3         ansible_host=10.10.3.13  node_id=3  galera_node_name=db3  galera_bootstrap=false
+db1 ansible_host=10.10.3.11 galera_bootstrap=true  # db1 = Galera bootstrap node (start đầu tiên)
+db2 ansible_host=10.10.3.12                         # db2 - join sau khi db1 up
+db3 ansible_host=10.10.3.13                         # db3 - join sau khi db1,db2 up
 
-# ── Batch Servers ────────────────────────────────────────────
-[batch_servers]
-batch1      ansible_host=10.10.4.11  node_id=1
-batch2      ansible_host=10.10.4.12  node_id=2
-batch3      ansible_host=10.10.4.13  node_id=3
-
-# ── Zookeeper Cluster ─────────────────────────────────────────
+# ── Zookeeper Servers ─────────────────────────────────────────
+# Co-located với DB servers (cùng máy) - tiết kiệm server
 [zookeeper_servers]
-zk1         ansible_host=10.10.3.11  zoo_id=1
-zk2         ansible_host=10.10.3.12  zoo_id=2
-zk3         ansible_host=10.10.3.13  zoo_id=3
+zk1 ansible_host=10.10.3.11 zoo_id=1  # ZK node 1 - zoo_id phải khớp file myid
+zk2 ansible_host=10.10.3.12 zoo_id=2  # ZK node 2
+zk3 ansible_host=10.10.3.13 zoo_id=3  # ZK node 3
 
-# ── Kafka Cluster ─────────────────────────────────────────────
+# ── Batch Servers ─────────────────────────────────────────────
+# Batch processing + Kafka co-located
+[batch_servers]
+batch1 ansible_host=10.10.4.11  # Batch node 1
+batch2 ansible_host=10.10.4.12  # Batch node 2
+batch3 ansible_host=10.10.4.13  # Batch node 3
+
+# ── Kafka Servers ─────────────────────────────────────────────
+# Co-located với Batch servers
 [kafka_servers]
-kafka1      ansible_host=10.10.4.11  broker_id=1
-kafka2      ansible_host=10.10.4.12  broker_id=2
-kafka3      ansible_host=10.10.4.13  broker_id=3
+kafka1 ansible_host=10.10.4.11 broker_id=1  # Kafka broker 1 - broker_id không đổi sau khi set
+kafka2 ansible_host=10.10.4.12 broker_id=2  # Kafka broker 2
+kafka3 ansible_host=10.10.4.13 broker_id=3  # Kafka broker 3
 
-# ── Redis Cluster (Master + Replicas + Sentinel) ──────────────
-[redis_master]
-redis1      ansible_host=10.10.5.11  redis_role=master
+# ── Redis Servers ─────────────────────────────────────────────
+# 1 Master + 2 Replica + 3 Sentinel trên cùng 3 máy
+[redis_servers]
+redis1 ansible_host=10.10.5.11 redis_role=master   # Redis master hiện tại
+redis2 ansible_host=10.10.5.12 redis_role=replica  # Redis replica 1
+redis3 ansible_host=10.10.5.13 redis_role=replica  # Redis replica 2
 
-[redis_replicas]
-redis2      ansible_host=10.10.5.12  redis_role=replica  redis_master_host=10.10.5.11
-redis3      ansible_host=10.10.5.13  redis_role=replica  redis_master_host=10.10.5.11
-
-[redis_servers:children]
-redis_master
-redis_replicas
-
+# ── Redis Sentinel ────────────────────────────────────────────
+# Sentinel co-located với Redis servers
 [redis_sentinel]
-redis1      ansible_host=10.10.5.11
-redis2      ansible_host=10.10.5.12
-redis3      ansible_host=10.10.5.13
+sentinel1 ansible_host=10.10.5.11  # Sentinel 1 (cùng máy redis1)
+sentinel2 ansible_host=10.10.5.12  # Sentinel 2 (cùng máy redis2)
+sentinel3 ansible_host=10.10.5.13  # Sentinel 3 (cùng máy redis3)
 
+# ── HAProxy Servers ───────────────────────────────────────────
+# Load balancer cho Redis - expose port 6380 tới client
 [haproxy_servers]
-haproxy1    ansible_host=10.10.5.21
-haproxy2    ansible_host=10.10.5.22
+haproxy1 ansible_host=10.10.5.21  # HAProxy 1 - co-located với Redis subnet
+haproxy2 ansible_host=10.10.5.22  # HAProxy 2 - dự phòng
 
-# ── Group Aggregation ────────────────────────────────────────
-[vitapay_app:children]
+# ═══════════════════════════════════════════════════════════════
+# GROUP GROUPINGS - Nhóm các group lại để chạy playbook dễ hơn
+# ═══════════════════════════════════════════════════════════════
+
+[all_vitapay:children]
+setup_servers     # Tất cả servers trong hệ thống
 portal_servers
 api_servers
-batch_servers
-
-[vitapay_data:children]
 db_servers
+batch_servers
 redis_servers
 haproxy_servers
 
 [vitapay_middleware:children]
-zookeeper_servers
+zookeeper_servers  # Middleware layer: ZK + Kafka
 kafka_servers
 
-[all_vitapay:children]
-setup_servers
-vitapay_app
-vitapay_data
-vitapay_middleware
+[vitapay_database:children]
+db_servers         # Database layer: MariaDB + Redis
+redis_servers
+haproxy_servers
+
+[vitapay_application:children]
+api_servers        # Application layer
+portal_servers
 
 # ── Global Variables ──────────────────────────────────────────
 [all:vars]
-ansible_user=ansible
-ansible_ssh_private_key_file=~/.ssh/vitapay_ansible_rsa
-ansible_python_interpreter=/usr/bin/python3
-ansible_port=22122
-timezone=Asia/Ho_Chi_Minh
-ntp_servers=["time1.google.com", "time2.google.com"]
+ansible_user=ansible                                    # SSH user của Ansible automation
+ansible_port=22122                                      # SSH port mới (đã đổi từ 22)
+ansible_ssh_private_key_file=~/.ssh/vitapay_ansible_rsa # Private key SSH cho user ansible
+ansible_python_interpreter=/usr/bin/python3             # Python interpreter trên managed nodes
+timezone=Asia/Ho_Chi_Minh                               # Timezone đồng nhất toàn hệ thống
+ntp_servers=["time1.google.com", "time2.google.com"]    # NTP servers

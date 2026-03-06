@@ -1,30 +1,104 @@
-; Managed by Ansible - PHP-FPM Pool for Vitapay
+; ============================================================
+; PHP-FPM Pool Configuration - Vitapay
+; File: /etc/php/{{ php_version }}/fpm/pool.d/vitapay.conf
+; Managed by Ansible - KHÔNG sửa tay
+; ============================================================
+
 [vitapay]
+; ── Process User ──────────────────────────────────────────────
 user  = {{ app_user }}
+; PHP-FPM worker chạy với user vitapay - cùng quyền với app files
+
 group = {{ app_group }}
+; Group của app user
 
+; ── Listen ────────────────────────────────────────────────────
 listen = 127.0.0.1:{{ php_fpm_port }}
-listen.owner = {{ app_user }}
-listen.group = {{ app_group }}
-listen.mode  = 0660
+; PHP-FPM lắng nghe TCP trên localhost:9000
+; Nginx kết nối fastcgi_pass vào địa chỉ này
+; Alternative: listen = /run/php/php7.4-vitapay.sock (Unix socket - nhanh hơn)
 
+listen.allowed_clients = 127.0.0.1
+; Chỉ cho phép Nginx từ localhost kết nối vào PHP-FPM
+; Ngăn kết nối từ IP khác dù firewall đã chặn
+
+; ── Process Management ────────────────────────────────────────
 pm = dynamic
-pm.max_children      = 50
-pm.start_servers     = 10
+; dynamic : số worker thay đổi tự động theo load
+; static  : số worker cố định (pm.max_children luôn chạy)
+; ondemand: worker chỉ tạo khi có request (startup chậm hơn)
+
+pm.max_children = 50
+; Số PHP-FPM worker tối đa đồng thời
+; Mỗi worker ≈ 30-50MB RAM → 50 workers ≈ 1.5-2.5GB RAM
+; Công thức: available_RAM / memory_per_worker
+
+pm.start_servers = 10
+; Số worker khởi tạo khi PHP-FPM start
+; Nên = (min_spare + max_spare) / 2 cho warm start
+
 pm.min_spare_servers = 5
+; Tối thiểu N worker idle luôn chờ request
+; Tránh delay khi traffic tăng đột ngột
+
 pm.max_spare_servers = 20
-pm.max_requests      = 500
+; Tối đa N worker idle - hơn sẽ bị kill để tiết kiệm RAM
 
-; Logging
-php_flag[display_errors] = off
-php_admin_value[error_log] = {{ app_log_dir }}/php-fpm-error.log
-php_admin_flag[log_errors] = on
+pm.max_requests = 500
+; Worker tự restart sau 500 request - giải phóng memory leak
+; PHP có thể leak memory nhỏ theo thời gian → restart định kỳ sạch bộ nhớ
+; 0 = không bao giờ restart (không khuyến nghị)
 
-; Timeouts
-request_terminate_timeout = 120s
-request_slowlog_timeout   = 5s
-slowlog = {{ app_log_dir }}/php-fpm-slow.log
+pm.process_idle_timeout = 10s
+; Worker idle > 10s bị kill (chỉ áp dụng pm = ondemand)
 
-; Env
-env[APP_ENV]  = {{ env }}
-env[APP_ROOT] = {{ app_dir }}/current
+; ── Timeouts ──────────────────────────────────────────────────
+request_terminate_timeout = 120
+; Kill worker nếu request chạy > 120 giây
+; Đồng bộ với max_execution_time trong php.ini
+
+request_slowlog_timeout = 5s
+; Ghi stack trace vào slowlog nếu request > 5 giây
+
+slowlog = /var/log/php{{ php_version }}-fpm-slow.log
+; File log slow request - dùng để tối ưu performance
+
+; ── Environment ───────────────────────────────────────────────
+env[HOSTNAME]     = $HOSTNAME
+; Pass biến môi trường vào PHP worker
+
+env[PATH]         = /usr/local/bin:/usr/bin:/bin
+; PATH cho PHP khi exec command
+
+env[APP_ENV]      = {{ env }}
+; Môi trường (prod/staging/dev) - PHP code đọc từ getenv('APP_ENV')
+
+env[APP_DIR]      = {{ app_dir }}
+; Thư mục ứng dụng - PHP code có thể dùng
+
+; ── Status & Ping ─────────────────────────────────────────────
+pm.status_path = /php-fpm-status
+; URL xem trạng thái PHP-FPM: http://localhost/php-fpm-status
+; Hiển thị: số worker, requests đang xử lý, memory...
+; Nginx cần location block để proxy tới đây
+
+ping.path = /php-fpm-ping
+; Health check endpoint: trả về "pong" nếu PHP-FPM OK
+; Load balancer hoặc monitoring dùng để kiểm tra PHP-FPM còn sống
+
+ping.response = pong
+; Response body của ping endpoint
+
+; ── Logging ───────────────────────────────────────────────────
+access.log = /var/log/php{{ php_version }}-fpm-access.log
+; Log mọi request tới PHP-FPM (có thể rất nhiều, tắt nếu dùng Nginx access log)
+
+access.format = "%R - %u %t \"%m %r%Q%q\" %s %f %{milli}d %{kilo}M %C%%"
+; Format log: remote_addr user time method uri status file duration memory cpu
+
+catch_workers_output = yes
+; Chuyển stdout/stderr của PHP worker vào PHP-FPM error log
+; Bắt lỗi và output từ PHP code (vd: var_dump debug còn sót)
+
+decorate_workers_output = no
+; no: không thêm prefix timestamp vào output - log sạch hơn

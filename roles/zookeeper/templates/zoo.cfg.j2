@@ -1,26 +1,79 @@
-# Managed by Ansible - roles/zookeeper/templates/zoo.cfg.j2
-# Zookeeper Configuration for Vitapay Cluster
+# ============================================================
+# Zookeeper Configuration - Vitapay Production Cluster
+# Managed by Ansible - KHÔNG sửa tay
+# ============================================================
 
+# ── Timing ────────────────────────────────────────────────────
 tickTime={{ zookeeper_tick_time }}
+# Đơn vị thời gian cơ bản tính bằng milliseconds
+# Mọi timeout trong ZK được tính bằng bội số của tickTime
+# 2000ms = 2 giây - cân bằng giữa phát hiện lỗi nhanh và overhead
+
 initLimit={{ zookeeper_init_limit }}
+# Số tickTime tối đa để follower kết nối và sync lần đầu với leader
+# = {{ zookeeper_init_limit }} × {{ zookeeper_tick_time }}ms = {{ zookeeper_init_limit * zookeeper_tick_time // 1000 }}s
+# Cần tăng nếu follower mới có nhiều data cần sync (lần đầu join)
+
 syncLimit={{ zookeeper_sync_limit }}
+# Số tickTime tối đa để follower sync transaction với leader
+# = {{ zookeeper_sync_limit }} × {{ zookeeper_tick_time }}ms = {{ zookeeper_sync_limit * zookeeper_tick_time // 1000 }}s
+# Follower vượt quá limit này sẽ bị coi là dead và tách khỏi cluster
+
+# ── Storage ───────────────────────────────────────────────────
 dataDir={{ zookeeper_data_dir }}
-dataLogDir={{ zookeeper_log_dir }}
+# Thư mục lưu snapshots và transaction log của ZK
+# Nên dùng SSD riêng - I/O latency của ZK ảnh hưởng trực tiếp Kafka
+
+dataLogDir={{ zookeeper_data_dir }}/logs
+# Tách log dir khỏi data dir - giảm I/O contention
+# Transaction log ghi tuần tự → disk riêng tốt hơn
+
+# ── Client Connections ────────────────────────────────────────
 clientPort={{ zookeeper_client_port }}
+# Port client kết nối ZK: Kafka broker, ứng dụng - mặc định 2181
+
 maxClientCnxns={{ zookeeper_max_client_connections }}
+# Số connection tối đa từ 1 IP - giới hạn 1000 để chống resource exhaustion
+# Tăng nếu nhiều Kafka broker hoặc application cùng kết nối từ 1 IP
 
-# Admin server
-admin.enableServer=true
-admin.serverPort=8080
-
-# Snapshots
-autopurge.snapRetainCount=3
-autopurge.purgeInterval=1
-
-# Four letter commands
-4lw.commands.whitelist=mntr,conf,ruok,stat,srvr,isro
-
-# Cluster members
+# ── Cluster (Quorum) ──────────────────────────────────────────
 {% for server in zookeeper_servers %}
 server.{{ server.id }}={{ server.host }}:{{ zookeeper_leader_port }}:{{ zookeeper_election_port }}
+# server.<id>=<host>:<leader_port>:<election_port>
+# id            : phải khớp với nội dung file myid trên mỗi node
+# leader_port   : {{ zookeeper_leader_port }} - follower kết nối leader để replication
+# election_port : {{ zookeeper_election_port }} - dùng trong quá trình bầu chọn leader mới
 {% endfor %}
+# Cluster 3 nodes: chịu được 1 node failure (quorum = majority = 2/3)
+
+# ── Session & Purge ───────────────────────────────────────────
+minSessionTimeout=4000
+# Timeout session tối thiểu (ms) client có thể request
+# = 2 × tickTime - ZK không cho set thấp hơn
+
+maxSessionTimeout=40000
+# Timeout session tối đa (ms) = 20 × tickTime
+# Client thực sự dùng: negotiatedSessionTimeout trong khoảng này
+
+autopurge.snapRetainCount=3
+# Giữ lại 3 snapshots gần nhất khi autopurge
+# Cần ít nhất 3 để có thể recovery khi snapshot mới bị corrupt
+
+autopurge.purgeInterval=24
+# Chạy autopurge mỗi 24 giờ - dọn snapshot và transaction log cũ
+# 0 = tắt autopurge (phải purge thủ công)
+
+# ── Performance ───────────────────────────────────────────────
+preAllocSize=65536
+# Pre-allocate transaction log file 64MB - giảm fragmentation disk
+# ZK ghi log tuần tự, pre-alloc giúp tránh seek
+
+snapCount=100000
+# Tạo snapshot sau mỗi 100000 transaction
+# Snapshot dùng để phục hồi nhanh hơn replay toàn bộ transaction log
+
+# ── Admin Server ──────────────────────────────────────────────
+admin.enableServer=true
+# Bật admin HTTP server - cung cấp metrics và 4-letter commands qua HTTP
+admin.serverPort=8080
+# Port admin server: http://<host>:8080/commands/mntr

@@ -1,50 +1,84 @@
-# Managed by Ansible - roles/redis/templates/redis-replica.conf.j2
-# Redis Replica Configuration for Vitapay
+# ============================================================
+# Redis Replica Configuration - Vitapay Production
+# Host: {{ inventory_hostname }} ({{ ansible_default_ipv4.address }})
+# Managed by Ansible - KHÔNG sửa tay
+# ============================================================
 
-# Network
+# ── Network ───────────────────────────────────────────────────
 bind {{ ansible_default_ipv4.address }} 127.0.0.1
-port {{ redis_port }}
-protected-mode yes
-tcp-backlog 511
-timeout 0
-tcp-keepalive 300
+# Bind IP thật + localhost - giống master, chỉ nhận kết nối nội bộ
 
-# Authentication
+port {{ redis_port }}          # Port Redis 6379
+
+protected-mode yes             # Từ chối kết nối không có auth từ IP ngoài
+tcp-backlog 511                # Queue connection chờ accept
+timeout 300                    # Đóng connection idle sau 300 giây
+tcp-keepalive 60               # Gửi keepalive mỗi 60 giây
+
+# ── Authentication ────────────────────────────────────────────
 requirepass {{ redis_requirepass }}
+# Password xác thực client kết nối - phải giống master
+
 masterauth {{ redis_masterauth }}
+# Password replica dùng để xác thực với master
+# Phải bằng requirepass của master - thiếu thì replica không sync được
 
-# Replication
-replicaof {{ redis_master_host }} {{ redis_port }}
-replica-serve-stale-data yes
+# ── Replication ───────────────────────────────────────────────
+replicaof {{ redis_sentinel_master_host }} {{ redis_port }}
+# Khai báo đây là replica của master tại địa chỉ trên
+# Sentinel sẽ tự cập nhật khi có failover (ghi lại config)
+
 replica-read-only yes
-repl-diskless-sync no
-repl-diskless-sync-delay 5
-repl-timeout 60
-replica-lazy-flush no
+# Replica chỉ đọc - từ chối mọi write command từ client
+# Đảm bảo data integrity, mọi write phải qua master
 
-# General
-daemonize no
-supervised systemd
-loglevel notice
+replica-lazy-flush yes
+# Flush data cũ async trước khi sync full từ master mới
+# Tránh blocking khi resync sau failover
+
+replica-announce-ip {{ ansible_default_ipv4.address }}
+# IP replica báo cho master và Sentinel biết
+# Quan trọng khi có NAT hoặc nhiều interface
+
+replica-announce-port {{ redis_port }}
+# Port replica báo cho master và Sentinel
+# Sentinel dùng để monitor và promote khi failover
+
+replica-priority 100
+# Priority khi Sentinel chọn replica để promote thành master mới
+# Thấp hơn = ưu tiên cao hơn. 0 = không bao giờ được promote
+
+# ── Memory ────────────────────────────────────────────────────
+maxmemory {{ redis_maxmemory }}        # Giới hạn RAM giống master
+maxmemory-policy {{ redis_maxmemory_policy }}  # Policy eviction
+
+# ── Persistence (giống master) ────────────────────────────────
+{% for rule in redis_save %}
+save {{ rule }}
+{% endfor %}
+# RDB snapshot trên replica cũng hữu ích: backup độc lập với master
+
+dbfilename dump.rdb
+dir {{ redis_data_dir }}
+
+appendonly {{ redis_appendonly }}      # Bật AOF trên replica
+appendfilename "appendonly.aof"
+appendfsync {{ redis_appendfsync }}    # fsync mỗi giây
+no-appendfsync-on-rewrite yes         # Không fsync khi đang AOF rewrite
+
+# ── Lazy Freeing ──────────────────────────────────────────────
+lazyfree-lazy-eviction yes            # Evict async - không block
+lazyfree-lazy-expire yes              # Expire async
+lazyfree-lazy-server-del yes          # Delete lớn async
+
+# ── Security ──────────────────────────────────────────────────
+rename-command FLUSHALL ""            # Vô hiệu hóa - thảm họa nếu gọi nhầm
+rename-command FLUSHDB  ""            # Vô hiệu hóa
+rename-command DEBUG    ""            # Vô hiệu hóa - có thể crash Redis
+
+# ── Logging ───────────────────────────────────────────────────
+loglevel notice                       # Log mức notice - phù hợp production
 logfile {{ redis_log_dir }}/redis-server.log
 
-# Persistence
-dir {{ redis_data_dir }}
-{% for save_rule in redis_save %}
-save {{ save_rule }}
-{% endfor %}
-dbfilename dump.rdb
-
-# AOF
-appendonly {{ redis_appendonly }}
-appendfilename "appendonly.aof"
-appendfsync {{ redis_appendfsync }}
-
-# Memory
-maxmemory {{ redis_maxmemory }}
-maxmemory-policy {{ redis_maxmemory_policy }}
-
-# Security
-rename-command FLUSHALL ""
-rename-command FLUSHDB ""
-rename-command DEBUG ""
+slowlog-log-slower-than 10000         # Log lệnh chạy > 10ms
+slowlog-max-len 128                   # Giữ 128 slow log entries

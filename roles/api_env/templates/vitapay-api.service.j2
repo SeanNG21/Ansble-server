@@ -1,43 +1,104 @@
-# Managed by Ansible - roles/api_env/templates/vitapay-api.service.j2
+# ============================================================
+# Systemd Service - Vitapay API Java Application
+# Managed by Ansible - KHÔNG sửa tay
+# ============================================================
+
 [Unit]
 Description=Vitapay API Service
-After=network.target
-Wants=network.target
+# Mô tả hiển thị trong systemctl status
+
+After=network-online.target
+# Khởi động SAU khi network online - tránh start trước khi có IP
+
+Wants=network-online.target
+# Khai báo muốn network-online nhưng không bắt buộc (Wants vs Requires)
+
+After=mariadb.service
+# Khởi động sau MariaDB nếu cùng server (không bắt buộc nếu DB server riêng)
 
 [Service]
 Type=simple
-User={{ app_user }}
-Group={{ app_group }}
-WorkingDirectory={{ app_dir }}/current
+# Systemd coi process chính là service process
+# forking: service fork ra background (không dùng với Spring Boot)
 
-# JVM Options
-Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-Environment=JAVA_OPTS="{{ java_opts }}"
-Environment=SPRING_PROFILES_ACTIVE={{ env }}
-Environment=SPRING_CONFIG_LOCATION={{ app_config_dir }}/application.properties
+User={{ app_user }}
+# Chạy với user vitapay - không chạy root, least privilege
+
+Group={{ app_group }}
+# Group của app user
+
+WorkingDirectory={{ app_dir }}/current
+# Thư mục làm việc khi chạy Java - relative path sẽ resolve từ đây
+
+Environment="JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64"
+# Set JAVA_HOME để tìm đúng JDK 17
+
+Environment="SPRING_PROFILES_ACTIVE={{ env }}"
+# Spring profile: prod | staging | dev - ảnh hưởng config và behavior
+
+Environment="APP_ENV={{ env }}"
+# Biến môi trường cho code custom ngoài Spring
 
 ExecStart=/usr/bin/java \
-    -Xms{{ java_heap_min }} \
-    -Xmx{{ java_heap_max }} \
-    $JAVA_OPTS \
-    -jar {{ app_dir }}/current/vitapay-api.jar \
-    --server.port={{ app_port }} \
-    --management.server.port={{ app_management_port }}
+  -Xms{{ java_heap_min }} \
+  -Xmx{{ java_heap_max }} \
+  {{ java_opts }} \
+  -jar {{ app_dir }}/current/vitapay-api.jar \
+  --spring.config.location={{ app_config_dir }}/application.properties
+# -Xms: heap khởi tạo - tránh GC liên tục lúc startup khi heap nhỏ
+# -Xmx: heap tối đa - tránh OOM kill từ OS
+# java_opts: G1GC, HeapDump on OOM... (từ group_vars)
+# --spring.config.location: chỉ định file config thay vì dùng default
 
-ExecStop=/bin/kill -15 $MAINPID
+ExecStop=/bin/kill -TERM $MAINPID
+# Gửi SIGTERM để Spring Boot graceful shutdown (đóng connection đang mở)
+# Spring Boot bắt SIGTERM và chờ request hiện tại xong rồi tắt
 
-Restart=always
-RestartSec=10
 TimeoutStartSec=120
-TimeoutStopSec=30
+# Systemd chờ tối đa 120 giây để service chuyển sang running state
+# Spring Boot khởi động chậm (load context, kết nối DB, Kafka...)
 
-# Logging
-StandardOutput=append:{{ app_log_dir }}/vitapay-api.log
-StandardError=append:{{ app_log_dir }}/vitapay-api-error.log
+TimeoutStopSec=60
+# Systemd chờ tối đa 60 giây để service tắt gracefully
+# Sau đó gửi SIGKILL cưỡng bức
 
-# Limits
-LimitNOFILE=1048576
-LimitNPROC=65535
+Restart=on-failure
+# Tự restart khi service crash (exit code != 0)
+# Không restart khi stop thủ công (systemctl stop)
+
+RestartSec=10s
+# Chờ 10 giây trước khi restart - tránh restart storm
+
+StartLimitBurst=5
+# Cho phép tối đa 5 lần restart
+
+StartLimitIntervalSec=60s
+# Trong khoảng 60 giây - nếu vượt quá, systemd ngừng restart
+
+# ── Security Hardening ────────────────────────────────────────
+NoNewPrivileges=true
+# Cấm process và child process leo quyền (setuid, setcap)
+
+PrivateTmp=true
+# Tạo /tmp riêng cho service - cô lập, không share với process khác
+
+ProtectSystem=strict
+# Filesystem read-only trừ các thư mục whitelist bên dưới
+
+ReadWritePaths={{ app_dir }} {{ app_log_dir }} {{ app_config_dir }}
+# Chỉ các thư mục này được phép ghi
+
+# ── Logging ───────────────────────────────────────────────────
+StandardOutput=journal
+# stdout → systemd journal (dùng journalctl để xem)
+
+StandardError=journal
+# stderr → systemd journal
+
+SyslogIdentifier=vitapay-api
+# Tag trong journal: journalctl -u vitapay-api ATAU journalctl -t vitapay-api
 
 [Install]
 WantedBy=multi-user.target
+# Enable service trong runlevel multi-user (normal system operation)
+# Tương đương runlevel 3 - chạy tự động khi boot

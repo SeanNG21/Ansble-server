@@ -1,34 +1,76 @@
-# Managed by Ansible - /etc/security/limits.d/99-vitapay.conf
-# System limits for Vitapay infrastructure
+# ============================================================
+# System Limits - /etc/security/limits.d/vitapay.conf
+# Managed by Ansible - KHÔNG sửa tay
+#
+# Format: <domain> <type> <item> <value>
+# domain: username, @group, hoặc * (tất cả)
+# type  : soft (có thể tăng tới hard), hard (giới hạn cứng)
+# ============================================================
 
-# All users
-*               soft    nofile          1048576
-*               hard    nofile          1048576
-*               soft    nproc           65535
-*               hard    nproc           65535
-*               soft    memlock         unlimited
-*               hard    memlock         unlimited
+# ── File Descriptors ──────────────────────────────────────────
+# Mỗi socket/connection/file mở = 1 file descriptor
+# Kafka, Nginx, MariaDB cần hàng chục nghìn FD đồng thời
 
-# Root
-root            soft    nofile          1048576
-root            hard    nofile          1048576
-root            soft    nproc           unlimited
-root            hard    nproc           unlimited
+*    soft    nofile    1048576
+# Soft limit: 1M file descriptors cho mọi user
+# Process có thể tự tăng tới hard limit mà không cần root
 
-# Vitapay app user
-vitapay         soft    nofile          1048576
-vitapay         hard    nofile          1048576
+*    hard    nofile    1048576
+# Hard limit: 1M - không thể vượt qua dù có quyền root (sau khi set)
+# Hệ thống cần: fs.file-max >= tổng nofile × số process
 
-# MySQL/MariaDB
-mysql           soft    nofile          65536
-mysql           hard    nofile          65536
+# ── Process / Thread Count ────────────────────────────────────
+# Java threads, PHP-FPM workers, MySQL connection threads
 
-# Redis
-redis           soft    nofile          65536
-redis           hard    nofile          65536
+*    soft    nproc     65535
+# Soft limit: 65535 process/thread mỗi user
+# Java JVM tạo nhiều thread (GC threads, JIT, application threads)
 
-# Kafka/Zookeeper
-kafka           soft    nofile          1048576
-kafka           hard    nofile          1048576
-zookeeper       soft    nofile          1048576
-zookeeper       hard    nofile          1048576
+*    hard    nproc     65535
+# Hard limit process/thread
+
+# ── Memory Lock ───────────────────────────────────────────────
+# Kafka, Elasticsearch cần lock memory để tránh swap
+
+*    soft    memlock   unlimited
+# Soft: không giới hạn memory lock
+# Kafka dùng mmap + mlock để giữ index trong RAM, tránh swap làm chậm
+
+*    hard    memlock   unlimited
+# Hard: không giới hạn - cần thiết cho JVM options như -XX:+AlwaysPreTouch
+
+# ── Per-Service Limits ────────────────────────────────────────
+# Override cho service user cụ thể nếu cần
+
+vitapay    soft    nofile    1048576
+# vitapay app user: 1M FD - Spring Boot + connection pools
+
+vitapay    hard    nofile    1048576
+
+kafka      soft    nofile    1048576
+# kafka user: 1M FD - Kafka broker cần rất nhiều FD cho partition files
+
+kafka      hard    nofile    1048576
+
+kafka      soft    nproc     65535
+# Kafka cần nhiều thread: network threads, I/O threads, request handlers
+
+kafka      hard    nproc     65535
+
+mysql      soft    nofile    65535
+# MariaDB: 65535 FD đủ cho max_connections + internal files
+
+mysql      hard    nofile    65535
+
+redis      soft    nofile    65535
+# Redis: 65535 FD cho max client connections
+
+redis      hard    nofile    65535
+
+# ── Notes ─────────────────────────────────────────────────────
+# Sau khi thay đổi file này, cần logout/login lại hoặc:
+#   systemctl daemon-reload && systemctl restart <service>
+#
+# Kiểm tra limit hiện tại của process:
+#   cat /proc/<PID>/limits
+#   ulimit -a  (cho user hiện tại)

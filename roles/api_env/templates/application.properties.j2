@@ -1,49 +1,197 @@
-# Managed by Ansible - roles/api_env/templates/application.properties.j2
-# Vitapay API Application Configuration
+# ============================================================
+# Spring Boot Application Properties - Vitapay API
+# Managed by Ansible - KHÔNG sửa tay
+# File: {{ app_config_dir }}/application.properties
+# ============================================================
 
-# Server
-server.port={{ app_port }}
-server.servlet.context-path=/api
-management.server.port={{ app_management_port }}
-management.endpoints.web.exposure.include=health,info,metrics,prometheus
-
-# DataSource - MariaDB Galera Cluster
-spring.datasource.url=jdbc:mariadb:sequential://{{ galera_cluster_nodes | join(',') }}/vitapay_core?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh
-spring.datasource.username=vitapay_app
-spring.datasource.password={{ vault_mariadb_app_password }}
-spring.datasource.driver-class-name=org.mariadb.jdbc.Driver
-spring.datasource.hikari.maximum-pool-size=30
-spring.datasource.hikari.minimum-idle=5
-spring.datasource.hikari.connection-timeout=30000
-spring.datasource.hikari.idle-timeout=600000
-spring.datasource.hikari.max-lifetime=1800000
-
-# Redis (via Sentinel)
-spring.redis.sentinel.master={{ redis_sentinel_master_name }}
-spring.redis.sentinel.nodes={{ redis_sentinel_nodes | map(attribute='host') | zip(redis_sentinel_nodes | map(attribute='port')) | map('join', ':') | join(',') }}
-spring.redis.password={{ vault_redis_password }}
-spring.redis.timeout=2000ms
-spring.redis.lettuce.pool.max-active=20
-spring.redis.lettuce.pool.min-idle=5
-
-# Kafka
-spring.kafka.bootstrap-servers={{ kafka_brokers | map(attribute='host') | zip([kafka_port] * (kafka_brokers | length)) | map('join', ':') | join(',') }}
-spring.kafka.consumer.group-id=vitapay-api
-spring.kafka.consumer.auto-offset-reset=earliest
-spring.kafka.consumer.enable-auto-commit=false
-spring.kafka.producer.acks=all
-spring.kafka.producer.retries=3
-
-# Logging
-logging.level.root=INFO
-logging.level.vn.vitapay=INFO
-logging.file.name={{ app_log_dir }}/vitapay-api.log
-logging.pattern.console=%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n
-
-# JWT
-jwt.secret={{ vault_app_jwt_secret }}
-jwt.expiration=86400000
-
-# Application
-spring.application.name=vitapay-api
+# ── Spring Profile ────────────────────────────────────────────
 spring.profiles.active={{ env }}
+# Profile active: prod | staging | dev
+# Ảnh hưởng tới logging level, feature flags, config override
+
+# ── Server ────────────────────────────────────────────────────
+server.port={{ app_port }}
+# Port Spring Boot lắng nghe HTTP request = 8080
+# Nginx proxy từ 443 → 8080
+
+server.servlet.context-path=/api
+# Base path của tất cả endpoints: /api/v1/..., /api/health...
+
+server.shutdown=graceful
+# Graceful shutdown: chờ request đang xử lý hoàn thành trước khi tắt
+# Tránh mất request khi deploy mới (rolling update)
+
+spring.lifecycle.timeout-per-shutdown-phase=30s
+# Timeout graceful shutdown: chờ tối đa 30 giây
+
+server.compression.enabled=true
+# Bật HTTP response compression tại Spring layer
+# Nginx cũng nén - một trong hai là đủ (Nginx thường hiệu quả hơn)
+
+server.compression.mime-types=application/json,application/xml,text/html
+# Chỉ nén các MIME type này - không nén binary
+
+# ── Datasource (MariaDB Galera) ───────────────────────────────
+spring.datasource.url=jdbc:mariadb:sequential://{{ galera_cluster_nodes | join(',') }}/vitapay_core?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8&rewriteBatchedStatements=true
+# sequential://: MariaDB Connector/J thử từng node theo thứ tự
+# Kết nối node đầu (db1), nếu fail → thử db2, db3
+# Galera: mọi node đều có thể nhận write → any node is fine
+# rewriteBatchedStatements=true: gom nhiều INSERT thành 1 batch → tăng tốc bulk insert
+
+spring.datasource.username=vitapay_app
+# User DB của application - có quyền SELECT/INSERT/UPDATE/DELETE
+
+spring.datasource.password={{ vault_mariadb_app_password }}
+# Password từ vault - KHÔNG hardcode plaintext
+
+spring.datasource.driver-class-name=org.mariadb.jdbc.Driver
+# Driver JDBC cho MariaDB
+
+# Connection Pool (HikariCP - mặc định trong Spring Boot)
+spring.datasource.hikari.maximum-pool-size=20
+# Số connection tối đa trong pool - 20 connection song song tới DB
+# Tăng nếu nhiều concurrent request. DB max_connections / số app server
+
+spring.datasource.hikari.minimum-idle=5
+# Giữ ít nhất 5 connection luôn sẵn sàng - giảm latency request đầu
+
+spring.datasource.hikari.connection-timeout=30000
+# Thời gian tối đa chờ lấy connection từ pool (30s) trước khi throw exception
+
+spring.datasource.hikari.idle-timeout=600000
+# Đóng connection idle sau 10 phút (600000ms) để giải phóng tài nguyên DB
+
+spring.datasource.hikari.max-lifetime=1800000
+# Tối đa 30 phút một connection tồn tại - sau đó recreate (tránh stale connection)
+
+spring.datasource.hikari.keepalive-time=60000
+# Gửi keepalive query mỗi 60s để DB không đóng connection idle
+
+# ── JPA / Hibernate ───────────────────────────────────────────
+spring.jpa.hibernate.ddl-auto=validate
+# validate  : kiểm tra schema khớp entity, không tự sửa (production an toàn)
+# update    : tự ALTER TABLE (không an toàn production - có thể mất data)
+# create-drop: drop và tạo lại (chỉ test)
+
+spring.jpa.show-sql=false
+# false: không log SQL statement (production - quá nhiều log)
+# true : log SQL - chỉ dùng debug
+
+spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MariaDBDialect
+# Hibernate dialect cho MariaDB - dùng function/syntax đúng
+
+spring.jpa.properties.hibernate.jdbc.batch_size=50
+# Gom 50 INSERT/UPDATE thành 1 batch JDBC - tăng tốc bulk operation
+
+spring.jpa.properties.hibernate.order_inserts=true
+# Sắp xếp INSERT cùng loại trước khi batch - maximize batch efficiency
+
+spring.jpa.properties.hibernate.order_updates=true
+# Sắp xếp UPDATE cùng loại - giảm deadlock trong batch
+
+# ── Redis (Sentinel mode) ─────────────────────────────────────
+spring.redis.sentinel.master={{ redis_sentinel_master_name }}
+# Tên master logical trong Sentinel = "vitapay_master"
+# Spring tự hỏi Sentinel để tìm IP master hiện tại
+
+spring.redis.sentinel.nodes={% for node in redis_sentinel_nodes %}{{ node.host }}:{{ node.port }}{% if not loop.last %},{% endif %}{% endfor %}
+
+# Danh sách Sentinel nodes - Spring kết nối để tìm master
+# Khi master fail → Sentinel failover → Spring tự reconnect master mới
+
+spring.redis.password={{ vault_redis_password }}
+# Password Redis - cần cho cả master và Sentinel
+
+spring.redis.timeout=2000ms
+# Timeout kết nối Redis (2 giây) - fail fast nếu Redis không phản hồi
+
+spring.redis.lettuce.pool.max-active=16
+# Connection pool Lettuce: tối đa 16 connection đồng thời tới Redis
+spring.redis.lettuce.pool.max-idle=8
+# Giữ tối đa 8 connection idle
+spring.redis.lettuce.pool.min-idle=2
+# Giữ ít nhất 2 connection idle sẵn sàng
+
+# ── Kafka ─────────────────────────────────────────────────────
+spring.kafka.bootstrap-servers={{ kafka_brokers | map(attribute='host') | map('regex_replace', '$', ':' + kafka_port | string) | join(',') }}
+# Danh sách broker để bootstrap - sau khi kết nối, client tự discover toàn cluster
+# Chỉ cần 1 broker là đủ, nhưng list nhiều để HA
+
+spring.kafka.producer.acks=all
+# acks=all: producer chờ tất cả ISR (in-sync replicas) confirm
+# Kết hợp min.insync.replicas=2: đảm bảo không mất message
+
+spring.kafka.producer.retries=3
+# Retry 3 lần khi gửi message thất bại
+
+spring.kafka.producer.batch-size=16384
+# Gom message thành batch 16KB trước khi gửi - tăng throughput
+
+spring.kafka.producer.linger-ms=5
+# Chờ tối đa 5ms để gom batch - cân bằng latency và throughput
+
+spring.kafka.producer.compression-type=snappy
+# Nén batch message bằng Snappy trước khi gửi - giảm bandwidth, tăng throughput
+
+spring.kafka.consumer.group-id=vitapay-api
+# Consumer group ID - các instance cùng group chia nhau xử lý messages
+
+spring.kafka.consumer.auto-offset-reset=latest
+# latest: chỉ đọc message mới - bỏ qua message cũ trước khi consumer start
+# earliest: đọc từ đầu - dùng khi cần replay (phải đặt group-id mới)
+
+spring.kafka.consumer.enable-auto-commit=false
+# Tắt auto commit offset - ứng dụng tự commit sau khi xử lý thành công
+# Đảm bảo at-least-once delivery - không mất message dù crash
+
+spring.kafka.consumer.max-poll-records=100
+# Lấy tối đa 100 record mỗi lần poll - tránh xử lý quá nhiều cùng lúc
+
+# ── Security / JWT ────────────────────────────────────────────
+app.jwt.secret={{ vault_app_jwt_secret }}
+# Secret key ký JWT token - PHẢI giữ bí mật, rotate định kỳ
+# Nếu lộ: attacker có thể tự tạo JWT hợp lệ
+
+app.jwt.expiration=86400000
+# JWT token hết hạn sau 86400000ms = 24 giờ
+# Giảm nếu cần bảo mật cao hơn (vd: 3600000 = 1 giờ)
+
+# ── Actuator (Health & Monitoring) ───────────────────────────
+management.server.port={{ app_management_port }}
+# Actuator chạy trên port riêng 8081 - tách biệt với API port
+# Nginx KHÔNG expose port này ra ngoài - chỉ internal
+
+management.endpoints.web.exposure.include=health,info,metrics,prometheus
+# Chỉ expose các endpoint cần thiết: health (load balancer), metrics (Prometheus)
+# KHÔNG expose: env, beans, mappings (lộ thông tin nội bộ)
+
+management.endpoint.health.show-details=when-authorized
+# Hiển thị chi tiết health (DB, Redis, Kafka status) chỉ khi có quyền
+# Tránh lộ thông tin infrastructure cho public
+
+management.metrics.export.prometheus.enabled=true
+# Bật Prometheus metrics endpoint /actuator/prometheus
+# Prometheus scrape từ đây để monitoring
+
+# ── Logging ───────────────────────────────────────────────────
+logging.level.root=INFO
+# Log level mặc định: INFO - không quá chi tiết, không bỏ sót quan trọng
+
+logging.level.com.vitapay=DEBUG
+# Log DEBUG cho code của Vitapay - giúp debug issue production
+# Đổi sang INFO khi hệ thống ổn định
+
+logging.level.org.springframework=WARN
+# Spring framework log WARN - ít verbose, chỉ cảnh báo và lỗi
+
+logging.level.org.hibernate.SQL=WARN
+# Hibernate SQL log WARN - tắt SQL logging (quá nhiều)
+
+logging.file.name={{ app_log_dir }}/vitapay-api.log
+# File log chính của application
+
+logging.file.max-size=100MB
+# Rotate log khi đạt 100MB
+
+logging.file.max-history=30
+# Giữ 30 file log cũ (kết hợp max-size: tối đa 30 × 100MB = 3GB logs)

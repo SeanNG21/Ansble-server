@@ -1,64 +1,134 @@
-# Managed by Ansible - roles/fail2ban/templates/jail.local.j2
+# ============================================================
+# Fail2ban Jail Configuration - Vitapay Production
+# Managed by Ansible - KHÔNG sửa tay
+# Fail2ban đọc auth.log và tự động ban IP tấn công
+# ============================================================
+
 [DEFAULT]
-# Ban host for 1 hour
-bantime  = 3600
-# Find time window: 10 minutes
-findtime = 600
-# Max retries before ban
-maxretry = 5
-# Ban action
-banaction = iptables-multiport
-banaction_allports = iptables-allports
-
-# Email notifications (configure as needed)
-# destemail = ops@vitapay.vn
-# sendername = Fail2Ban - {{ inventory_hostname }}
-# action = %(action_mwl)s
-
-# Ignore internal networks
+# ── Whitelist ─────────────────────────────────────────────────
 ignoreip = 127.0.0.1/8 ::1 10.10.0.0/16 10.20.0.0/16
+# IP không bao giờ bị ban dù có bao nhiêu lần thất bại
+# 127.0.0.1: localhost
+# 10.10.0.0/16: internal network production
+# 10.20.0.0/16: internal network staging
+
+# ── Default Timing ────────────────────────────────────────────
+bantime  = 3600
+# Thời gian ban (giây) = 3600s = 1 giờ
+# -1: ban vĩnh viễn (quá strict, có thể ban nhầm)
+
+findtime = 600
+# Khoảng thời gian quan sát (giây) = 10 phút
+# Đếm số lần thất bại trong cửa sổ 10 phút
+
+maxretry = 5
+# Số lần thất bại cho phép trong findtime trước khi ban
+# 5 lần sai trong 10 phút → ban 1 giờ
+
+# ── Ban Action ────────────────────────────────────────────────
+banaction = iptables-multiport
+# Dùng iptables để ban IP - block toàn bộ port hoặc port cụ thể
+
+banaction_allports = iptables-allports
+# Dùng khi muốn ban tất cả ports
+
+protocol = tcp
+# Giao thức áp dụng ban (tcp/udp)
+
+# ── Logging ───────────────────────────────────────────────────
+logtarget = /var/log/fail2ban.log
+# File log của fail2ban - ghi lại mọi ban/unban action
+
+loglevel = INFO
+# Level log: DEBUG/INFO/NOTICE/WARNING/ERROR/CRITICAL
+
+# ═══════════════════════════════════════════════════════════════
+# JAILS - Quy tắc cho từng service
+# ═══════════════════════════════════════════════════════════════
 
 [sshd]
-enabled   = true
-port      = {{ ssh_port }}
-filter    = sshd
-logpath   = /var/log/auth.log
-maxretry  = 3
-bantime   = 7200
+enabled  = true
+# Bật jail cho SSH - quan trọng nhất, chặn brute force SSH
+
+port     = {{ ssh_port }}
+# Port SSH 22122 - phải khớp với Port trong sshd_config
+
+filter   = sshd
+# Dùng filter /etc/fail2ban/filter.d/sshd.conf
+# Pattern match: "Failed password", "Invalid user", "Connection closed"
+
+logpath  = /var/log/auth.log
+# File log SSH daemon ghi vào - fail2ban theo dõi file này
+
+maxretry = 3
+# SSH nhạy cảm hơn: chỉ 3 lần sai → ban (thấp hơn default 5)
+
+bantime  = 7200
+# Ban SSH 2 giờ (gấp đôi default) - brute force SSH nghiêm trọng
+
+findtime = 300
+# Cửa sổ 5 phút - 3 lần sai trong 5 phút
 
 [sshd-ddos]
-enabled   = true
-port      = {{ ssh_port }}
-filter    = sshd-ddos
-logpath   = /var/log/auth.log
-maxretry  = 10
-findtime  = 60
-bantime   = 3600
+enabled  = true
+# Jail riêng cho SSH DDoS - connection flood
 
-{% if 'api_servers' in group_names or 'portal_servers' in group_names %}
+port     = {{ ssh_port }}
+filter   = sshd-ddos
+# Filter khác: match "Did not receive identification string"
+
+logpath  = /var/log/auth.log
+
+maxretry = 10
+# Cho phép nhiều hơn: DDoS cần nhiều connection rất nhanh
+
+bantime  = 3600
+# Ban 1 giờ
+
+findtime = 60
+# Cửa sổ nhỏ hơn 60 giây - DDoS xảy ra rất nhanh
+
 [nginx-http-auth]
 enabled  = true
+# Chặn brute force HTTP Basic Auth trên Nginx (trang admin, stats)
+
 port     = http,https
+# Áp dụng cho cả port 80 và 443
+
 filter   = nginx-http-auth
-logpath  = /var/log/nginx/error.log
+# Filter /etc/fail2ban/filter.d/nginx-http-auth.conf
+# Pattern match: "user ... was not found in ..." trong nginx error.log
+
+logpath  = {{ app_log_dir }}/nginx-error.log
+# Log file Nginx - nơi ghi lỗi auth
+
 maxretry = 10
-bantime  = 1800
+# Cho phép 10 lần sai - browser có thể test nhiều lần
 
 [nginx-noscript]
 enabled  = true
+# Chặn scan script (PHP, CGI, ASP) không tồn tại - bot/scanner
+
 port     = http,https
 filter   = nginx-noscript
-logpath  = /var/log/nginx/access.log
-maxretry = 6
-bantime  = 1800
-{% endif %}
 
-{% if 'db_servers' in group_names %}
+logpath  = {{ app_log_dir }}/nginx-access.log
+# Access log - bot request để 404 nhiều lần
+
+maxretry = 6
+# 6 lần request script không tồn tại trong 10 phút
+
 [mysqld-auth]
 enabled  = true
+# Chặn brute force MariaDB authentication
+
 port     = {{ mariadb_port | default(3306) }}
 filter   = mysqld-auth
+# Filter match: "Access denied for user" trong MariaDB error log
+
 logpath  = /var/log/mysql/error.log
+
 maxretry = 5
+# 5 lần sai password DB → ban 1 giờ
+
 bantime  = 3600
-{% endif %}

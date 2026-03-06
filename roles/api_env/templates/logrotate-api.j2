@@ -1,27 +1,78 @@
-# Managed by Ansible - Logrotate for Vitapay API
+# ============================================================
+# Logrotate Configuration - Vitapay API Logs
+# Managed by Ansible - KHÔNG sửa tay
+# ============================================================
+
 {{ app_log_dir }}/*.log {
     daily
+    # Xoay vòng log mỗi ngày - cân bằng giữa file size và số lượng file
+
     rotate 30
+    # Giữ 30 file log cũ = 30 ngày lịch sử
+    # Tổng dung lượng ≈ 30 × size mỗi file
+
     compress
+    # Nén file log cũ bằng gzip - tiết kiệm 70-90% disk space
+
     delaycompress
+    # Không nén file của kỳ VỪAXOAY - đợi kỳ tiếp theo mới nén
+    # Lý do: Nginx/Java có thể vẫn đang ghi vào file vừa rotate
+
     missingok
+    # Không báo lỗi nếu file log không tồn tại
+    # Hữu ích khi service chưa tạo log file hoặc đã xóa thủ công
+
     notifempty
-    create 0640 {{ app_user }} {{ app_group }}
+    # Không xoay vòng nếu file log rỗng - tránh tạo file .gz rỗng
+
+    dateext
+    # Thêm ngày vào tên file backup: vitapay-api.log-20240115.gz
+    # Dễ nhận biết hơn số thứ tự: vitapay-api.log.1.gz
+
+    dateformat -%Y%m%d
+    # Format ngày trong tên file: -20240115
+
     sharedscripts
+    # Chỉ chạy postrotate script 1 lần dù match nhiều file
+    # Tránh reload Nginx nhiều lần không cần thiết
+
     postrotate
-        supervisorctl signal USR1 vitapay:vitapay-api 2>/dev/null || true
+        # Sau khi rotate, gửi tín hiệu cho services reopen log file
+        # Không reload, chỉ USR1 signal để reopen file descriptor mới
+
+        if [ -f /var/run/nginx.pid ]; then
+            kill -USR1 $(cat /var/run/nginx.pid) 2>/dev/null || true
+        fi
+        # USR1: Nginx gracefully reopen log files
+        # Nginx tiếp tục xử lý request, chỉ đổi file descriptor
+        # 2>/dev/null: suppress lỗi nếu Nginx không chạy
+        # || true: không fail nếu lệnh kill lỗi
+
+        if [ -f /var/run/supervisord.pid ]; then
+            supervisorctl signal USR2 vitapay:vitapay-api 2>/dev/null || true
+        fi
+        # USR2: Supervisor gửi signal cho Java process để reopen log
+        # (nếu ứng dụng handle USR2 cho log rotation)
     endscript
 }
 
-/var/log/php7.4-fpm.log {
+/var/log/php{{ php_version | default('7.4') }}-fpm*.log {
+    # Log PHP-FPM
     daily
     rotate 14
+    # 14 ngày - PHP-FPM log ít quan trọng hơn API log
+
     compress
     delaycompress
     missingok
     notifempty
-    create 0640 www-data adm
+    dateext
+
     postrotate
-        [ -f /var/run/php/php7.4-fpm.pid ] && kill -USR1 $(cat /var/run/php/php7.4-fpm.pid) || true
+        if [ -f /run/php/php{{ php_version | default('7.4') }}-fpm.pid ]; then
+            kill -USR2 $(cat /run/php/php{{ php_version | default('7.4') }}-fpm.pid) 2>/dev/null || true
+        fi
+        # USR2: PHP-FPM gracefully reopen log files
+        # Khác với Nginx (USR1), PHP-FPM dùng USR2 cho log reopen
     endscript
 }

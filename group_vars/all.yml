@@ -1,183 +1,157 @@
 ---
 # ============================================================
-# Global Variables - All Hosts
+# Global Variables - Áp dụng cho TẤT CẢ hosts
 # ============================================================
 
-# Environment
-env: prod
-project: vitapay
+# ── Môi trường ───────────────────────────────────────────────
+env: prod           # Môi trường hiện tại: prod | staging | dev
+project: vitapay    # Tên project, dùng trong log, tag, naming
 
-# Timezone & NTP
-timezone: Asia/Ho_Chi_Minh
-ntp_servers:
-  - time1.google.com
-  - time2.google.com
-  - time3.google.com
+# ── Timezone & NTP ───────────────────────────────────────────
+timezone: Asia/Ho_Chi_Minh  # Múi giờ hệ thống - quan trọng cho log, cron, DB timestamp
+ntp_servers:                # Danh sách NTP server để đồng bộ thời gian
+  - time1.google.com        # NTP server chính của Google
+  - time2.google.com        # NTP server dự phòng của Google
+  - time3.google.com        # NTP server dự phòng thứ 3
 
-# DNS
+# ── DNS ──────────────────────────────────────────────────────
 dns_servers:
-  - 8.8.8.8
-  - 8.8.4.4
+  - 8.8.8.8                 # Google DNS primary - phân giải tên miền nhanh, ổn định
+  - 8.8.4.4                 # Google DNS secondary - dự phòng
 
-# Common packages to install on all servers
+# ── Packages cài trên MỌI server ─────────────────────────────
 common_packages:
-  - curl
-  - wget
-  - vim
-  - git
-  - htop
-  - iotop
-  - iftop
-  - net-tools
-  - nmap
-  - tcpdump
-  - telnet
-  - lsof
-  - strace
-  - sysstat
-  - dstat
-  - nload
-  - atop
-  - tmux
-  - screen
-  - zip
-  - unzip
-  - tar
-  - gzip
-  - jq
-  - python3
-  - python3-pip
-  - chrony
-  - rsync
-  - logrotate
-  - tree
-  - ncdu
-  - mtr
-  - traceroute
-  - dnsutils
-  - acl
-  - ca-certificates
-  - gnupg
-  - lsb-release
-  - apt-transport-https
-  - software-properties-common
+  - curl                    # HTTP client - download file, test API
+  - wget                    # Download file từ URL
+  - vim                     # Text editor trên terminal
+  - git                     # Version control - clone repo, GitOps
+  - htop                    # Monitor CPU/RAM/process dạng interactive
+  - iotop                   # Monitor I/O disk theo process
+  - iftop                   # Monitor traffic network theo interface
+  - net-tools               # Bộ công cụ mạng: ifconfig, netstat, route
+  - nmap                    # Port scanner - kiểm tra firewall, service
+  - tcpdump                 # Bắt gói tin mạng để debug
+  - telnet                  # Test kết nối TCP tới host:port
+  - lsof                    # Liệt kê file/socket đang mở theo process
+  - strace                  # Trace system call - debug process
+  - sysstat                 # Bộ tool thống kê: sar, iostat, mpstat
+  - dstat                   # Monitor realtime: CPU, disk, net, mem kết hợp
+  - nload                   # Monitor bandwidth network realtime
+  - atop                    # Monitor hệ thống toàn diện, lưu lịch sử
+  - tmux                    # Terminal multiplexer - nhiều pane trong 1 SSH session
+  - screen                  # Terminal session persistent - giữ process khi disconnect
+  - zip                     # Nén/giải nén file .zip
+  - unzip                   # Giải nén file .zip
+  - tar                     # Đóng gói/giải nén .tar, .tar.gz, .tar.bz2
+  - gzip                    # Nén/giải nén file .gz
+  - jq                      # Parse và xử lý JSON trên command line
+  - python3                 # Python 3 runtime - cần cho Ansible modules
+  - python3-pip             # Package manager của Python 3
+  - chrony                  # NTP daemon thế hệ mới, thay thế ntpd
+  - rsync                   # Đồng bộ file/thư mục qua SSH, incremental
+  - logrotate               # Xoay vòng log file tự động theo cron
+  - tree                    # Hiển thị cây thư mục dạng ASCII
+  - ncdu                    # NCurses Disk Usage - xem dung lượng disk tương tác
+  - mtr                     # Kết hợp traceroute + ping - debug network path
+  - traceroute              # Trace đường đi gói tin qua các hop mạng
+  - dnsutils                # Bộ công cụ DNS: dig, nslookup, host
+  - acl                     # Access Control List - quản lý quyền file nâng cao
+  - ca-certificates         # Chứng chỉ CA gốc - cần cho HTTPS
+  - gnupg                   # GPG - xác minh chữ ký package, encrypt file
+  - lsb-release             # Thông tin distro Linux - dùng trong scripts
+  - apt-transport-https     # Cho phép apt tải package qua HTTPS
+  - software-properties-common  # Quản lý PPA repository (add-apt-repository)
 
-# SSH hardening settings
-# Port 22122 - chuyển từ 22 sang 22122 toàn bộ hệ thống
-# Chạy playbooks/migrate-ssh-port.yml trước khi os-baseline
-ssh_port: 22122
-ssh_permit_root_login:        "no"
-ssh_password_auth:            "yes"   # yes: cho phép hungnv/hunghv/hieudd login bằng password
-ssh_max_auth_tries:           5
-ssh_client_alive_interval:    300
-ssh_client_alive_count_max:   2
+# ── SSH Hardening ─────────────────────────────────────────────
+# Port 22122 thay vì 22 để giảm brute-force attacks từ internet
+ssh_port: 22122                       # Port SSH mới - đổi từ 22 để tránh scan tự động
+ssh_permit_root_login: "no"           # Cấm login SSH trực tiếp bằng root
+ssh_password_auth: "yes"              # Cho phép login bằng password (hungnv/hunghv/hieudd)
+ssh_max_auth_tries: 5                 # Số lần thử sai tối đa trước khi ngắt kết nối
+ssh_client_alive_interval: 300        # Gửi keepalive mỗi 300 giây (5 phút) nếu không có activity
+ssh_client_alive_count_max: 2         # Ngắt kết nối nếu không nhận phản hồi sau 2 lần keepalive
 
-# Allowed networks for SSH (setup servers + management IPs)
+# Mạng được phép SSH vào - chỉ nội bộ, không mở internet
 firewall_ssh_allowed_networks:
-  - "10.10.0.0/16"
-  - "10.20.0.0/16"
-  # Thêm IP management ngoài nếu cần, vd: "203.x.x.x/32"
+  - "10.10.0.0/16"          # Internal network Production
+  - "10.20.0.0/16"          # Internal network Staging
 
-# Sysctl tuning
+# ── Sysctl Kernel Tuning ──────────────────────────────────────
 sysctl_settings:
-  # Networking
-  net.core.somaxconn: 65535
-  net.core.netdev_max_backlog: 65536
-  net.ipv4.tcp_max_syn_backlog: 65536
-  net.ipv4.tcp_fin_timeout: 30
-  net.ipv4.tcp_keepalive_time: 300
-  net.ipv4.tcp_keepalive_intvl: 30
-  net.ipv4.tcp_keepalive_probes: 5
-  net.ipv4.tcp_tw_reuse: 1
-  net.ipv4.ip_local_port_range: "1024 65535"
-  net.ipv4.tcp_rmem: "4096 87380 16777216"
-  net.ipv4.tcp_wmem: "4096 65536 16777216"
-  net.core.rmem_max: 16777216
-  net.core.wmem_max: 16777216
-  net.ipv4.tcp_no_metrics_save: 1
-  net.ipv4.tcp_slow_start_after_idle: 0
-  # Security
-  net.ipv4.conf.all.rp_filter: 1
-  net.ipv4.conf.default.rp_filter: 1
-  net.ipv4.conf.all.accept_redirects: 0
+  # --- Network performance ---
+  net.core.somaxconn: 65535                 # Queue tối đa cho connection pending (listen backlog)
+  net.core.netdev_max_backlog: 65536        # Queue gói tin tại network interface trước khi kernel xử lý
+  net.ipv4.tcp_max_syn_backlog: 65536       # Queue SYN packets chưa hoàn thành 3-way handshake
+  net.ipv4.tcp_fin_timeout: 30             # Giây giữ socket ở trạng thái FIN_WAIT_2 trước khi đóng
+  net.ipv4.tcp_keepalive_time: 300         # Giây chờ trước khi gửi keepalive probe đầu tiên
+  net.ipv4.tcp_keepalive_intvl: 30         # Giây giữa các keepalive probe
+  net.ipv4.tcp_keepalive_probes: 5         # Số probe thất bại trước khi đóng kết nối
+  net.ipv4.tcp_tw_reuse: 1                 # Cho phép reuse TIME_WAIT socket cho connection mới
+  net.ipv4.ip_local_port_range: "1024 65535"  # Range port ephemeral cho outbound connections
+  net.ipv4.tcp_rmem: "4096 87380 16777216"    # Buffer nhận TCP: min/default/max (bytes)
+  net.ipv4.tcp_wmem: "4096 65536 16777216"    # Buffer gửi TCP: min/default/max (bytes)
+  net.core.rmem_max: 16777216              # Buffer nhận socket tối đa (16MB)
+  net.core.wmem_max: 16777216              # Buffer gửi socket tối đa (16MB)
+  net.ipv4.tcp_no_metrics_save: 1          # Không lưu metrics TCP cũ - tránh dùng thông số lỗi thời
+  net.ipv4.tcp_slow_start_after_idle: 0    # Không slow-start lại sau idle - tốt cho long-lived connections
+
+  # --- Network security ---
+  net.ipv4.conf.all.rp_filter: 1           # Reverse path filtering - chặn IP spoofing
+  net.ipv4.conf.default.rp_filter: 1       # Áp dụng RP filter cho interface mới tạo
+  net.ipv4.conf.all.accept_redirects: 0    # Từ chối ICMP redirect - chống man-in-the-middle
   net.ipv4.conf.default.accept_redirects: 0
-  net.ipv4.conf.all.send_redirects: 0
+  net.ipv4.conf.all.send_redirects: 0      # Không gửi ICMP redirect
   net.ipv4.conf.default.send_redirects: 0
-  net.ipv4.icmp_echo_ignore_broadcasts: 1
-  net.ipv4.icmp_ignore_bogus_error_responses: 1
-  net.ipv4.conf.all.log_martians: 1
-  net.ipv4.tcp_syncookies: 1
-  # IPv6 disable
-  net.ipv6.conf.all.disable_ipv6: 1
-  net.ipv6.conf.default.disable_ipv6: 1
-  # File system
-  fs.file-max: 2097152
-  fs.inotify.max_user_watches: 524288
-  # Virtual memory
-  vm.swappiness: 10
-  vm.dirty_ratio: 15
-  vm.dirty_background_ratio: 5
-  vm.max_map_count: 262144
+  net.ipv4.icmp_echo_ignore_broadcasts: 1  # Bỏ qua ICMP broadcast - chống Smurf attack
+  net.ipv4.icmp_ignore_bogus_error_responses: 1  # Bỏ qua ICMP lỗi giả mạo
+  net.ipv4.conf.all.log_martians: 1        # Log packet với source IP không hợp lệ (martian)
+  net.ipv4.tcp_syncookies: 1               # Bật SYN cookies - chống SYN flood DDoS
 
-# Limits config
+  # --- IPv6 ---
+  net.ipv6.conf.all.disable_ipv6: 1        # Tắt IPv6 hoàn toàn - hệ thống chỉ dùng IPv4
+  net.ipv6.conf.default.disable_ipv6: 1    # Áp dụng cho interface mới tạo
+
+  # --- File system ---
+  fs.file-max: 2097152                     # Số file descriptor tối đa toàn hệ thống (2M)
+  fs.inotify.max_user_watches: 524288      # Số inotify watch tối đa/user - cần cho IDE, file watcher
+
+  # --- Virtual memory ---
+  vm.swappiness: 10                        # Ưu tiên dùng RAM, chỉ swap khi RAM còn 10% - tăng perf
+  vm.dirty_ratio: 15                       # % RAM tối đa dùng cho dirty pages trước khi force flush
+  vm.dirty_background_ratio: 5            # % RAM dirty pages để bắt đầu background flush
+  vm.max_map_count: 262144                 # Số vùng bộ nhớ map tối đa/process - cần cho Elasticsearch, Java
+
+# ── System Limits ─────────────────────────────────────────────
 limits_settings:
-  - domain: "*"
-    limit_type: soft
-    limit_item: nofile
-    value: 1048576
-  - domain: "*"
-    limit_type: hard
-    limit_item: nofile
-    value: 1048576
-  - domain: "*"
-    limit_type: soft
-    limit_item: nproc
-    value: 65535
-  - domain: "*"
-    limit_type: hard
-    limit_item: nproc
-    value: 65535
-  - domain: "*"
-    limit_type: soft
-    limit_item: memlock
-    value: unlimited
-  - domain: "*"
-    limit_type: hard
-    limit_item: memlock
-    value: unlimited
+  - { domain: "*", limit_type: soft, limit_item: nofile,   value: 1048576 }  # Số file mở tối đa (soft) - 1M
+  - { domain: "*", limit_type: hard, limit_item: nofile,   value: 1048576 }  # Số file mở tối đa (hard) - không vượt qua
+  - { domain: "*", limit_type: soft, limit_item: nproc,    value: 65535   }  # Số process tối đa (soft)
+  - { domain: "*", limit_type: hard, limit_item: nproc,    value: 65535   }  # Số process tối đa (hard)
+  - { domain: "*", limit_type: soft, limit_item: memlock,  value: unlimited }  # Bộ nhớ lock (soft) - cần cho Kafka, Elasticsearch
+  - { domain: "*", limit_type: hard, limit_item: memlock,  value: unlimited }  # Bộ nhớ lock (hard)
 
-# ============================================================
-# Admin users - tạo trên TẤT CẢ servers
-#
-# Password mặc định: Vitapay@2024! (chung cho cả 3 users)
-# Hash SHA-512 được lưu trong group_vars/vault.yml
-#
-# SAU KHI DEPLOY - YÊU CẦU đổi password:
-#   ansible -i inventories/prod all -m shell \
-#     -a "passwd hungnv" --become
-# ============================================================
+# ── Admin Users - tạo trên TẤT CẢ servers ────────────────────
+# Password mặc định: Vitapay@2024! (hash SHA-512 trong vault.yml)
+# SAU DEPLOY ĐẦU: đổi password bằng "make rotate-passwords"
 admin_users:
   - username:      ansible
     comment:       "Ansible Automation User - key only, no password"
-    groups:        ["sudo"]
+    groups:        ["sudo"]             # Thêm vào group sudo để có quyền escalate
     shell:         /bin/bash
     create_home:   true
-    password_hash: ""            # key-only, không đặt password
-    sudo_nopasswd: true          # NOPASSWD: ansible chạy tasks không hỏi
+    password_hash: ""                   # Không đặt password - chỉ dùng SSH key
+    sudo_nopasswd: true                 # NOPASSWD: ansible chạy task không bị hỏi password sudo
     ssh_keys:
       - "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC... ansible@vitapay-setup1"
 
-  # ── hungnv / hunghv / hieudd: password chung Vitapay@2024! ──
-  # Đổi password sau lần đầu: passwd hungnv (trên mỗi server)
-
   - username:      hungnv
     comment:       "Nguyen Van Hung - DevOps Engineer"
-    groups:        ["sudo"]
+    groups:        ["sudo"]             # Có quyền sudo, yêu cầu nhập password
     shell:         /bin/bash
     create_home:   true
-    password_hash: "{{ vault_user_hungnv_password_hash }}"
-    sudo_nopasswd: false         # sudo yêu cầu nhập password
-    ssh_keys:      []            # thêm public key vào đây nếu cần
+    password_hash: "{{ vault_user_hungnv_password_hash }}"  # SHA-512 hash từ vault
+    sudo_nopasswd: false                # false: phải nhập password khi sudo (bảo mật hơn)
+    ssh_keys:      []                   # Thêm public key vào đây nếu muốn login không cần password
 
   - username:      hunghv
     comment:       "Hoang Van Hung - DevOps Engineer"
@@ -197,11 +171,11 @@ admin_users:
     sudo_nopasswd: false
     ssh_keys:      []
 
-# Logrotate global
+# ── Logrotate Global ──────────────────────────────────────────
 logrotate_global:
-  rotate: 14
-  frequency: daily
-  compress: true
-  delaycompress: true
-  missingok: true
-  notifempty: true
+  rotate: 14              # Giữ 14 bản log cũ trước khi xóa (2 tuần)
+  frequency: daily        # Xoay vòng mỗi ngày
+  compress: true          # Nén log cũ bằng gzip để tiết kiệm disk
+  delaycompress: true     # Nén log của kỳ trước, không nén log vừa xoay - tránh lỗi khi service vẫn ghi
+  missingok: true         # Không báo lỗi nếu file log không tồn tại
+  notifempty: true        # Không xoay vòng nếu file log rỗng

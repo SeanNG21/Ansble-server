@@ -1,55 +1,63 @@
-# Managed by Ansible - Do not edit manually
-# vitapay-infra-ansible / roles/common/templates/sshd_config.j2
-# SSH Port: {{ ssh_port }} (chuyển từ 22 sang 22122)
+# ============================================================
+# SSH Daemon Configuration
+# Managed by Ansible - KHÔNG sửa tay, sẽ bị overwrite
+# ============================================================
 
-Port {{ ssh_port }}
-AddressFamily inet
-ListenAddress 0.0.0.0
+Port {{ ssh_port }}          # Port SSH mới 22122 - tránh bot scan port 22 mặc định
+AddressFamily inet           # Chỉ lắng nghe IPv4 (IPv6 đã tắt ở sysctl)
+ListenAddress 0.0.0.0        # Lắng nghe trên tất cả interface
 
-# ── Authentication ───────────────────────────────────────────
-PermitRootLogin {{ ssh_permit_root_login }}
-MaxAuthTries {{ ssh_max_auth_tries }}
-PubkeyAuthentication yes
-AuthorizedKeysFile .ssh/authorized_keys
-# Password auth: yes để admin users (hungnv/hunghv/hieudd) có thể login
-PasswordAuthentication {{ ssh_password_auth }}
-ChallengeResponseAuthentication no
-UsePAM yes
+# ── Authentication ────────────────────────────────────────────
+PermitRootLogin {{ ssh_permit_root_login }}   # no: cấm SSH trực tiếp bằng root - phải dùng user thường rồi sudo
+MaxAuthTries {{ ssh_max_auth_tries }}         # Số lần thử sai tối đa - sau đó ngắt kết nối
+PubkeyAuthentication yes                     # Cho phép xác thực bằng SSH key (ansible user dùng)
+AuthorizedKeysFile .ssh/authorized_keys      # File chứa public keys được phép đăng nhập
+PasswordAuthentication {{ ssh_password_auth }}  # yes: cho phép admin users (hungnv...) login bằng password
+ChallengeResponseAuthentication no           # Tắt PAM challenge (two-factor) - đơn giản hóa
+UsePAM yes                                   # Dùng PAM để xác thực và quản lý session
 
-# ── Connection settings ──────────────────────────────────────
-ClientAliveInterval {{ ssh_client_alive_interval }}
-ClientAliveCountMax {{ ssh_client_alive_count_max }}
-LoginGraceTime 60
-MaxSessions 10
-MaxStartups 10:30:100
+# ── Connection Settings ───────────────────────────────────────
+ClientAliveInterval {{ ssh_client_alive_interval }}   # Gửi keepalive sau N giây không có activity (tránh zombie session)
+ClientAliveCountMax {{ ssh_client_alive_count_max }}  # Ngắt session sau N lần keepalive không có phản hồi
+LoginGraceTime 60          # Giây cho phép hoàn thành login - giảm window brute-force
+MaxSessions 10             # Số SSH session tối đa/connection (multiplexed sessions)
+MaxStartups 10:30:100      # Kiểm soát connection chưa xác thực: 10 full, 30% drop khi >10, 100% drop khi >100
 
-# ── Forwarding ───────────────────────────────────────────────
-X11Forwarding no
-AllowTcpForwarding yes
-GatewayPorts no
-PermitTunnel no
+# ── Forwarding & Tunneling ────────────────────────────────────
+X11Forwarding no           # Tắt X11 - không cần GUI trên server
+AllowTcpForwarding yes     # Cho phép SSH tunnel (cần cho port forwarding debug)
+GatewayPorts no            # Không cho phép bind tunnel port trên 0.0.0.0 (chỉ localhost)
+PermitTunnel no            # Tắt VPN tunnel qua SSH
 
-# ── Security ─────────────────────────────────────────────────
-StrictModes yes
-IgnoreRhosts yes
-PermitEmptyPasswords no
-HostbasedAuthentication no
-IgnoreUserKnownHosts yes
+# ── Security Hardening ────────────────────────────────────────
+StrictModes yes            # Kiểm tra quyền file ~/.ssh trước khi cho đăng nhập
+IgnoreRhosts yes           # Bỏ qua .rhosts file - phương thức xác thực cũ, không an toàn
+PermitEmptyPasswords no    # Cấm đăng nhập với password rỗng
+HostbasedAuthentication no # Tắt xác thực theo hostname - không an toàn
+IgnoreUserKnownHosts yes   # Bỏ qua ~/.ssh/known_hosts của user khi xác thực
 
-# ── Logging ──────────────────────────────────────────────────
-SyslogFacility AUTH
-LogLevel VERBOSE
+# ── Logging ───────────────────────────────────────────────────
+SyslogFacility AUTH        # Ghi log vào /var/log/auth.log - fail2ban đọc từ đây
+LogLevel VERBOSE           # Log chi tiết hơn INFO: bao gồm fingerprint key, IP nguồn
 
-# ── SFTP ─────────────────────────────────────────────────────
-Subsystem sftp /usr/lib/openssh/sftp-server
+# ── SFTP Subsystem ────────────────────────────────────────────
+Subsystem sftp /usr/lib/openssh/sftp-server  # Bật SFTP để transfer file
 
-# ── Allowed users ─────────────────────────────────────────────
-# ansible: automation, hungnv/hunghv/hieudd: admin ops
-# Allowed SSH users: automation + admin team only
-# vitapay service account không cần SSH
+# ── Whitelist Users ───────────────────────────────────────────
+# Chỉ các user này mới được SSH - từ chối tất cả user khác kể cả user hợp lệ trên OS
 AllowUsers ansible hungnv hunghv hieudd
 
-# ── Ciphers (modern, secure only) ────────────────────────────
+# ── Cryptography - Chỉ dùng thuật toán mạnh ──────────────────
 Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr
+# chacha20-poly1305: tốt nhất, dùng ChaCha20 + Poly1305 MAC
+# aes256-gcm: AES 256-bit GCM mode - authenticated encryption
+# aes128-gcm: AES 128-bit GCM - nhanh hơn trên CPU không có AES-NI
+# aes256-ctr: AES 256 counter mode - fallback cho client cũ
+
 MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com
+# etm = Encrypt-then-MAC: tính MAC sau khi mã hóa - an toàn hơn MAC-then-Encrypt
+# sha2-512/256: SHA-2 family, loại bỏ MD5, SHA-1 đã bị crack
+
 KexAlgorithms curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512
+# curve25519: Elliptic Curve DH - nhanh, an toàn, không có NIST backdoor controversy
+# diffie-hellman-group16: DH với 4096-bit prime - fallback mạnh

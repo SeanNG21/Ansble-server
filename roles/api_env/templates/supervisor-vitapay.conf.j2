@@ -1,5 +1,11 @@
-; Managed by Ansible - Supervisor config for Vitapay
+; ============================================================
+; Supervisor Configuration - Vitapay API & Worker
+; Managed by Ansible - KHÔNG sửa tay
+; Supervisor quản lý process, auto-restart khi crash
+; ============================================================
+
 [program:vitapay-api]
+; ── Command ───────────────────────────────────────────────────
 command=/usr/bin/java
     -Xms{{ java_heap_min }}
     -Xmx{{ java_heap_max }}
@@ -7,41 +13,114 @@ command=/usr/bin/java
     -jar {{ app_dir }}/current/vitapay-api.jar
     --server.port={{ app_port }}
     --spring.config.location={{ app_config_dir }}/application.properties
+; Java command chạy Spring Boot JAR file
+; Xms/Xmx: heap min/max - cố định để tránh GC khi resize
+; java_opts: G1GC, HeapDump on OOM...
+; --server.port: Spring Boot lắng nghe trên port 8080
+; --spring.config.location: override default config path
+
 directory={{ app_dir }}/current
+; Working directory khi chạy command - relative path resolve từ đây
+
 user={{ app_user }}
+; Chạy process với user vitapay - không chạy root
+
+; ── Auto Start & Restart ─────────────────────────────────────
 autostart=true
+; Tự khởi động khi Supervisor start
+
 autorestart=true
+; Tự restart khi process thoát (bất kể exit code)
+; unexpected: chỉ restart khi exit code không trong exitcodes list
+
 startsecs=30
+; Process phải chạy ổn định ít nhất 30 giây mới coi là "started"
+; Spring Boot cần ~15-25s để khởi động - nên đặt >= 30s
+
 startretries=3
+; Số lần retry start trước khi Supervisor coi là FATAL và dừng retry
+
 stopwaitsecs=30
+; Chờ tối đa 30 giây sau SIGTERM trước khi gửi SIGKILL
+; Spring Boot graceful shutdown: đóng HTTP server, chờ request xử lý xong
+
 killasgroup=true
+; Gửi SIGKILL tới toàn bộ process group khi kill
+; Đảm bảo child process của Java (nếu có) cũng bị kill
+
 stopasgroup=true
+; Gửi stop signal tới toàn bộ process group
+
+; ── Logging ───────────────────────────────────────────────────
 stderr_logfile={{ app_log_dir }}/supervisor-vitapay-err.log
+; Log stderr của Java process (error output, stack traces)
+
 stdout_logfile={{ app_log_dir }}/supervisor-vitapay.log
+; Log stdout của Java process (thường ít dùng, Spring dùng logback/log4j2)
+
 stderr_logfile_maxbytes=50MB
+; Rotate stderr log khi đạt 50MB
+
 stdout_logfile_maxbytes=50MB
+; Rotate stdout log khi đạt 50MB
+
 stderr_logfile_backups=5
+; Giữ 5 file backup stderr log cũ
+
 stdout_logfile_backups=5
+; Giữ 5 file backup stdout log cũ
+
+; ── Environment ───────────────────────────────────────────────
 environment=
     JAVA_HOME="/usr/lib/jvm/java-17-openjdk-amd64",
     SPRING_PROFILES_ACTIVE="{{ env }}",
     APP_ENV="{{ env }}"
+; Biến môi trường cho process
+; JAVA_HOME: cần thiết để Java tìm đúng JDK
+; SPRING_PROFILES_ACTIVE: profile Spring Boot (prod/staging)
+
 
 [program:vitapay-worker]
+; ── Batch/Queue Worker ────────────────────────────────────────
 command=/usr/bin/java
     -Xms256m
     -Xmx1g
     -jar {{ app_dir }}/current/vitapay-worker.jar
     --spring.config.location={{ app_config_dir }}/application.properties
+; Worker process riêng biệt với API - xử lý Kafka consumer, batch jobs
+; Heap nhỏ hơn API: -Xmx1g (worker ít load hơn, ít concurrent hơn)
+
 directory={{ app_dir }}/current
 user={{ app_user }}
 autostart=true
 autorestart=true
-startsecs=30
+
+startsecs=20
+; Worker start nhanh hơn API (không load HTTP server)
+
 startretries=3
-stopwaitsecs=30
+stopwaitsecs=60
+; Worker cần thêm thời gian để commit Kafka offset và xử lý xong batch hiện tại
+
+killasgroup=true
+stopasgroup=true
+
 stderr_logfile={{ app_log_dir }}/supervisor-worker-err.log
 stdout_logfile={{ app_log_dir }}/supervisor-worker.log
+stderr_logfile_maxbytes=50MB
+stdout_logfile_maxbytes=50MB
+stderr_logfile_backups=5
+stdout_logfile_backups=5
+
+environment=
+    JAVA_HOME="/usr/lib/jvm/java-17-openjdk-amd64",
+    SPRING_PROFILES_ACTIVE="{{ env }}",
+    APP_ENV="{{ env }}"
+
 
 [group:vitapay]
 programs=vitapay-api,vitapay-worker
+; Group 2 program lại để quản lý cùng lúc:
+; supervisorctl start vitapay:*    → start cả 2
+; supervisorctl restart vitapay:*  → restart cả 2
+; supervisorctl status vitapay:*   → xem status cả 2

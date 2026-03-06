@@ -1,30 +1,69 @@
-# Managed by Ansible - roles/redis/templates/sentinel.conf.j2
-# Redis Sentinel Configuration for Vitapay
+# ============================================================
+# Redis Sentinel Configuration - Vitapay Production
+# Sentinel monitor master và tự động failover khi master down
+# Host: {{ inventory_hostname }}
+# Managed by Ansible - KHÔNG sửa tay (Sentinel tự ghi lại khi failover)
+# ============================================================
 
+# ── Network ───────────────────────────────────────────────────
 port {{ redis_sentinel_port }}
+# Port Sentinel lắng nghe - mặc định 26379
+# Client kết nối Sentinel để hỏi "master hiện tại là ai?"
+
 bind {{ ansible_default_ipv4.address }} 127.0.0.1
-daemonize no
-supervised systemd
-logfile {{ redis_log_dir }}/redis-sentinel.log
-loglevel notice
+# Bind IP thật + localhost - không bind 0.0.0.0
 
-# Working directory
-dir /tmp
+protected-mode yes
+# Bật protected mode - yêu cầu bind cụ thể hoặc password
 
-# Monitor master
+daemonize yes
+# Chạy Sentinel như daemon (background process)
+# no: chạy foreground - chỉ dùng khi debug
+
+logfile {{ redis_log_dir }}/sentinel.log
+# File log của Sentinel - ghi lại mọi sự kiện: failover, node join/leave
+
+# ── Monitor Master ────────────────────────────────────────────
 sentinel monitor {{ redis_sentinel_master_name }} {{ redis_sentinel_master_host }} {{ redis_port }} {{ redis_sentinel_quorum }}
+# sentinel monitor <tên_master> <ip_master> <port> <quorum>
+# tên_master    : "vitapay_master" - tên logical, client dùng để tìm master
+# ip_master     : IP master hiện tại - Sentinel tự cập nhật khi failover
+# quorum        : {{ redis_sentinel_quorum }} - số Sentinel phải đồng ý master là down để trigger failover
+#                 3 Sentinel → quorum=2: quá bán đồng ý → tránh split-brain
 
-# Authentication
 sentinel auth-pass {{ redis_sentinel_master_name }} {{ redis_requirepass }}
+# Password để Sentinel xác thực với master và replica khi giám sát
 
-# Timing
+# ── Failure Detection ─────────────────────────────────────────
 sentinel down-after-milliseconds {{ redis_sentinel_master_name }} {{ redis_sentinel_down_after_ms }}
+# Coi node là "subjectively down" sau N ms không phản hồi PING
+# {{ redis_sentinel_down_after_ms }}ms = {{ redis_sentinel_down_after_ms // 1000 }} giây
+# Quá thấp: false positive khi mạng chậm. Quá cao: phát hiện down chậm
+
 sentinel failover-timeout {{ redis_sentinel_master_name }} {{ redis_sentinel_failover_timeout }}
+# Timeout toàn bộ quá trình failover = {{ redis_sentinel_failover_timeout }}ms
+# Bao gồm: chọn replica, promote, cập nhật các replica còn lại
+# Nếu vượt timeout: Sentinel thử lại với replica khác
+
+# ── Failover Process ──────────────────────────────────────────
 sentinel parallel-syncs {{ redis_sentinel_master_name }} {{ redis_sentinel_parallel_syncs }}
+# Số replica được phép sync với master mới cùng một lúc sau failover
+# 1 = lần lượt từng replica → ít nhất 1 replica luôn available để đọc
+# Tăng lên nếu muốn sync nhanh hơn và không cần read availability
 
-# Announce address (important for correct IP reporting)
+# ── Sentinel Announce (quan trọng khi có NAT) ─────────────────
 sentinel announce-ip {{ ansible_default_ipv4.address }}
-sentinel announce-port {{ redis_sentinel_port }}
+# IP Sentinel báo cho các Sentinel khác và client
+# Cần thiết khi server có nhiều interface hoặc behind NAT
 
-# Notifications (optional)
-# sentinel notification-script mymaster /var/redis/notify.sh
+sentinel announce-port {{ redis_sentinel_port }}
+# Port Sentinel báo ra ngoài
+
+# ── Notifications ─────────────────────────────────────────────
+# sentinel notification-script vitapay_master /etc/redis/notify.sh
+# Script chạy khi có sự kiện quan trọng: -sdown, +failover-triggered...
+# Dùng để gửi alert Slack, email, PagerDuty
+
+# sentinel client-reconfig-script vitapay_master /etc/redis/reconfig.sh
+# Script chạy sau khi failover hoàn tất
+# Dùng để cập nhật config application, load balancer

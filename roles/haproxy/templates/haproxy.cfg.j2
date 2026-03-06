@@ -1,90 +1,179 @@
-# Managed by Ansible - roles/haproxy/templates/haproxy.cfg.j2
-# HAProxy Configuration for Vitapay
+# ============================================================
+# HAProxy Configuration - Redis Load Balancer
+# Managed by Ansible - KHÔNG sửa tay
+# Role: forward write traffic đến Redis MASTER hiện tại
+# ============================================================
 
 global
-    log /dev/log local0
-    log /dev/log local1 notice
-    chroot /var/lib/haproxy
-    stats socket /run/haproxy/admin.sock mode 660 level admin expose-fd listeners
-    stats timeout 30s
-    user haproxy
-    group haproxy
-    daemon
-    maxconn 50000
-    nbthread 4
+    log /dev/log local0 notice
+    # Gửi log tới syslog daemon với facility local0, level notice trở lên
 
-    # TLS defaults
-    ssl-default-bind-ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256
-    ssl-default-bind-options ssl-min-ver TLSv1.2 no-tls-tickets
+    maxconn 50000
+    # Số connection tối đa toàn HAProxy process - điều chỉnh theo RAM (mỗi conn ~1KB)
+
+    nbthread 4
+    # Số thread HAProxy dùng - nên = số CPU cores để tận dụng parallelism
+
+    user  haproxy
+    group haproxy
+    # Chạy với user/group ít quyền nhất - nguyên tắc least privilege
+
+    daemon
+    # Chạy HAProxy như daemon (background process)
+
+    stats socket /var/run/haproxy/admin.sock mode 660 level admin
+    # Unix socket để admin HAProxy mà không cần port
+    # Dùng: echo "show info" | socat stdio /var/run/haproxy/admin.sock
+    # mode 660: chỉ owner và group mới đọc/ghi được
+    # level admin: cho phép mọi lệnh admin qua socket
+
+    stats timeout 30s
+    # Timeout cho admin socket connection
 
 defaults
     log     global
-    mode    tcp
-    option  tcplog
-    option  dontlognull
-    timeout connect 5s
-    timeout client  30s
-    timeout server  30s
-    timeout check   5s
-    retries 3
+    # Kế thừa log config từ section global
 
-# ── Stats Interface ──────────────────────────────────────────
+    mode    tcp
+    # Mode TCP (layer 4) - không decode HTTP
+    # Phù hợp cho Redis protocol - không cần inspect payload
+
+    option  tcplog
+    # Log format cho TCP mode - ghi lại src IP, port, duration, bytes
+
+    option  dontlognull
+    # Không log connection không có data (health check ping rỗng)
+
+    option  tcp-smart-accept
+    # Tối ưu TCP accept: delay ACK, giảm RTT cho connection mới
+
+    retries 3
+    # Retry tới backend 3 lần trước khi coi là failed
+
+    timeout connect  5s
+    # Timeout kết nối tới backend server Redis (5 giây)
+
+    timeout client   30s
+    # Timeout không có activity từ phía client (30 giây)
+
+    timeout server   30s
+    # Timeout không có activity từ phía backend Redis (30 giây)
+
+    timeout check    3s
+    # Timeout cho health check probe (3 giây)
+
+# ── Stats Page ────────────────────────────────────────────────
 listen stats
     bind *:{{ haproxy_redis_stats_port }}
-    mode http
-    stats enable
-    stats uri /stats
-    stats realm "Vitapay HAProxy Stats"
-    stats auth {{ haproxy_redis_stats_user }}:{{ haproxy_redis_stats_password }}
-    stats refresh 10s
-    stats show-node
-    stats show-legends
+    # Lắng nghe trang stats trên port {{ haproxy_redis_stats_port }} mọi interface
 
-# ── Redis Frontend ───────────────────────────────────────────
+    mode http
+    # Stats page dùng HTTP để hiển thị web UI
+
+    stats enable
+    # Bật trang thống kê
+
+    stats uri /stats
+    # URL truy cập stats: http://<ip>:{{ haproxy_redis_stats_port }}/stats
+
+    stats realm "Vitapay HAProxy Stats"
+    # Tiêu đề hộp thoại xác thực HTTP Basic Auth
+
+    stats auth {{ haproxy_redis_stats_user }}:{{ haproxy_redis_stats_password }}
+    # Username:password đăng nhập trang stats
+
+    stats refresh 5s
+    # Tự refresh trang stats mỗi 5 giây
+
+    stats show-legends
+    # Hiển thị chú thích các cột trong bảng stats
+
+    stats show-node
+    # Hiển thị tên node HAProxy đang chạy
+
+# ── Frontend - Redis Write (Client kết nối vào đây) ──────────
 frontend redis_frontend
     bind *:{{ haproxy_redis_frontend_port }}
-    mode tcp
-    option tcplog
-    default_backend redis_backend
-    timeout client 30s
+    # Lắng nghe port {{ haproxy_redis_frontend_port }} - client app kết nối Redis qua port này
+    # Không dùng port 6379 trực tiếp để tách biệt topology
 
-# ── Redis Backend (Active-Passive - Master only for writes) ──
-backend redis_backend
     mode tcp
+    # TCP mode - không decode Redis protocol
+
+    default_backend redis_master_backend
+    # Mọi connection được forward tới backend redis_master_backend
+
+# ── Backend - Redis Master Only ───────────────────────────────
+backend redis_master_backend
+    mode tcp
+    # TCP mode
+
     balance first
-    option tcp-check
-    # Check for Redis master using TCP
-    tcp-check connect
-    tcp-check send AUTH\ {{ redis_requirepass }}\r\n
-    tcp-check expect string +OK
-    tcp-check send PING\r\n
-    tcp-check expect string +PONG
-    tcp-check send info\ replication\r\n
-    tcp-check expect string role:master
-    tcp-check send QUIT\r\n
-    tcp-check expect string +OK
+    # Thuật toán cân bằng tải: "first" - dùng server đầu tiên available
+    # Với Redis, ta chỉ muốn ghi vào MASTER → balance first đảm bảo
+    # chỉ 1 server active tại 1 thời điểm (server đầu pass health check)
 
-    timeout connect 5s
-    timeout server  30s
+    option tcp-check
+    # Dùng TCP check sequence tự định nghĩa bên dưới để health check
+    # Thay vì chỉ check TCP connect, ta kiểm tra đúng role của Redis node
+
+    tcp-check connect
+    # Bước 1: Mở TCP connection tới Redis node
+
+    tcp-check send AUTH\ {{ vault_redis_password }}\r\n
+    # Bước 2: Gửi lệnh AUTH với password
+    # \r\n là CRLF line ending theo Redis protocol (RESP protocol)
+
+    tcp-check expect string +OK
+    # Bước 3: Phải nhận "+OK" - xác nhận password đúng
+
+    tcp-check send PING\r\n
+    # Bước 4: Gửi PING để kiểm tra server responsive
+
+    tcp-check expect string +PONG
+    # Bước 5: Phải nhận "+PONG" - xác nhận Redis hoạt động
+
+    tcp-check send info\ replication\r\n
+    # Bước 6: Hỏi thông tin replication - để biết node là master hay replica
+
+    tcp-check expect string role:master
+    # Bước 7: CHỈ pass health check nếu response có "role:master"
+    # Replica có "role:slave" → fail health check → không nhận traffic
+    # Đây là cơ chế quan trọng: HAProxy tự tìm master hiện tại
+
+    tcp-check send QUIT\r\n
+    # Bước 8: Đóng connection đúng cách
+
+    tcp-check expect string +OK
+    # Bước 9: Nhận xác nhận QUIT
 
 {% for node in redis_nodes %}
-    server {{ node.name }} {{ node.host }}:{{ node.port }} check inter 2s rise 2 fall 3
+    server {{ node.name }} {{ node.host }}:{{ node.port }} check inter 3s rise 2 fall 3
+    # server <tên> <ip>:<port> check inter <N>s rise <M> fall <K>
+    # check        : bật health check cho server này
+    # inter 3s     : health check mỗi 3 giây
+    # rise 2       : cần 2 lần check thành công liên tiếp để đánh dấu UP
+    # fall 3       : cần 3 lần check thất bại liên tiếp để đánh dấu DOWN
 {% endfor %}
+    # Kết quả: chỉ server nào pass "role:master" mới nhận write traffic
+    # Khi Sentinel failover → master mới sẽ trả về role:master → HAProxy tự chuyển
 
-# ── Redis Read Backend (All nodes for reads) ─────────────────
+# ── Backend - Redis Read (đọc từ tất cả nodes, bao gồm replica) ──
 backend redis_read_backend
     mode tcp
+
     balance roundrobin
+    # Chia đều request đọc theo vòng tròn giữa tất cả Redis nodes
+    # Master và replica đều có thể phục vụ đọc → tăng read throughput
+
     option tcp-check
     tcp-check connect
-    tcp-check send AUTH\ {{ redis_requirepass }}\r\n
+    tcp-check send AUTH\ {{ vault_redis_password }}\r\n
     tcp-check expect string +OK
     tcp-check send PING\r\n
     tcp-check expect string +PONG
-
-    timeout connect 5s
-    timeout server  30s
+    # Health check đơn giản hơn: chỉ kiểm tra AUTH + PING, không check role
 
 {% for node in redis_nodes %}
-    server {{ node.name }} {{ node.host }}:{{ node.port }} check inter 2s rise 2 fall 3
+    server {{ node.name }} {{ node.host }}:{{ node.port }} check inter 3s rise 2 fall 3
 {% endfor %}
