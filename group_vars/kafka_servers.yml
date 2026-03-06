@@ -45,21 +45,21 @@ kafka_log_retention_hours:  168     # Giữ message 168 giờ = 7 ngày trước
 kafka_log_retention_bytes:  10737418240  # Giữ tối đa 10GB data/partition, xóa segment cũ nhất
 kafka_log_segment_bytes:    1073741824   # Kích thước mỗi segment file = 1GB
 
-# ── Vitapay Topics ────────────────────────────────────────────
+# ── Seansea Topics ────────────────────────────────────────────
 kafka_topics:
-  - name: vitapay.transactions      # Topic xử lý giao dịch thanh toán - throughput cao nhất
+  - name: Seansea.transactions      # Topic xử lý giao dịch thanh toán - throughput cao nhất
     partitions: 6                   # 6 partitions → tối đa 6 consumer song song
     replication_factor: 3           # Mỗi partition có 3 bản sao
     retention_ms: 604800000         # Giữ 7 ngày = 604800000ms
-  - name: vitapay.notifications     # Topic gửi thông báo: email, SMS, push notification
+  - name: Seansea.notifications     # Topic gửi thông báo: email, SMS, push notification
     partitions: 3
     replication_factor: 3
     retention_ms: 86400000          # Giữ 1 ngày = 86400000ms (notification không cần lâu)
-  - name: vitapay.audit             # Topic audit log - lưu lại mọi hành động quan trọng
+  - name: Seansea.audit             # Topic audit log - lưu lại mọi hành động quan trọng
     partitions: 3
     replication_factor: 3
     retention_ms: 2592000000        # Giữ 30 ngày = compliance requirement
-  - name: vitapay.batch.jobs        # Topic trigger batch jobs
+  - name: Seansea.batch.jobs        # Topic trigger batch jobs
     partitions: 3
     replication_factor: 3
     retention_ms: 259200000         # Giữ 3 ngày = 259200000ms

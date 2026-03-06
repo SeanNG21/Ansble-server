@@ -17,7 +17,7 @@
 # ============================================================
 
 - name: "Step 1 - Connect via old port 22, migrate to 22122"
-  hosts: all_vitapay
+  hosts: all_Seansea
   become: true
   gather_facts: false
   vars:
@@ -75,7 +75,7 @@
         seconds: 5
 
 - name: "Step 2 - Verify connection via new port 22122"
-  hosts: all_vitapay
+  hosts: all_Seansea
   become: true
   gather_facts: false
   vars:

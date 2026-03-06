@@ -1,5 +1,5 @@
 # ============================================================
-# Vitapay Infra Ansible - Makefile
+# Seansea Infra Ansible - Makefile
 # ============================================================
 .PHONY: help ping baseline setup zookeeper kafka mariadb redis haproxy api portal all
 .PHONY: check lint gen-passwords gen-passwords-auto migrate-ssh
@@ -10,7 +10,7 @@ EXTRA_ARGS ?=
 
 help:
 	@echo ""
-	@echo "  Vitapay Infrastructure Ansible"
+	@echo "  Seansea Infrastructure Ansible"
 	@echo "  ============================================"
 	@echo ""
 	@echo "  SETUP LẦN ĐẦU (theo thứ tự):"

@@ -76,7 +76,7 @@ listen stats
     stats uri /stats
     # URL truy cập stats: http://<ip>:{{ haproxy_redis_stats_port }}/stats
 
-    stats realm "Vitapay HAProxy Stats"
+    stats realm "Seansea HAProxy Stats"
     # Tiêu đề hộp thoại xác thực HTTP Basic Auth
 
     stats auth {{ haproxy_redis_stats_user }}:{{ haproxy_redis_stats_password }}

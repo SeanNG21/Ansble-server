@@ -1,5 +1,5 @@
 # ============================================================
-# System Limits - /etc/security/limits.d/vitapay.conf
+# System Limits - /etc/security/limits.d/Seansea.conf
 # Managed by Ansible - KHÔNG sửa tay
 #
 # Format: <domain> <type> <item> <value>
@@ -42,10 +42,10 @@
 # ── Per-Service Limits ────────────────────────────────────────
 # Override cho service user cụ thể nếu cần
 
-vitapay    soft    nofile    1048576
-# vitapay app user: 1M FD - Spring Boot + connection pools
+Seansea    soft    nofile    1048576
+# Seansea app user: 1M FD - Spring Boot + connection pools
 
-vitapay    hard    nofile    1048576
+Seansea    hard    nofile    1048576
 
 kafka      soft    nofile    1048576
 # kafka user: 1M FD - Kafka broker cần rất nhiều FD cho partition files

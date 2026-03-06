@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # ============================================================
-# Vitapay - Generate SHA-512 Password Hashes for Ansible Vault
+# Seansea - Generate SHA-512 Password Hashes for Ansible Vault
 #
 # Usage:
 #   # 1 password chung cho cả 3 users:
-#   python3 scripts/generate-password-hashes.py --shared "Vitapay@2024!"
+#   python3 scripts/generate-password-hashes.py --shared "Seansea@2024!"
 #
 #   # Tự nhập password riêng từng user:
 #   python3 scripts/generate-password-hashes.py
@@ -70,7 +70,7 @@ def main():
 
     print()
     print("=" * 65)
-    print("  Vitapay - Password Hash Generator (SHA-512)")
+    print("  Seansea - Password Hash Generator (SHA-512)")
     print("=" * 65)
     print()
 

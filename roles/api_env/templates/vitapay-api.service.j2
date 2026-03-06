@@ -1,10 +1,10 @@
 # ============================================================
-# Systemd Service - Vitapay API Java Application
+# Systemd Service - Seansea API Java Application
 # Managed by Ansible - KHÔNG sửa tay
 # ============================================================
 
 [Unit]
-Description=Vitapay API Service
+Description=Seansea API Service
 # Mô tả hiển thị trong systemctl status
 
 After=network-online.target
@@ -22,7 +22,7 @@ Type=simple
 # forking: service fork ra background (không dùng với Spring Boot)
 
 User={{ app_user }}
-# Chạy với user vitapay - không chạy root, least privilege
+# Chạy với user Seansea - không chạy root, least privilege
 
 Group={{ app_group }}
 # Group của app user
@@ -43,7 +43,7 @@ ExecStart=/usr/bin/java \
   -Xms{{ java_heap_min }} \
   -Xmx{{ java_heap_max }} \
   {{ java_opts }} \
-  -jar {{ app_dir }}/current/vitapay-api.jar \
+  -jar {{ app_dir }}/current/Seansea-api.jar \
   --spring.config.location={{ app_config_dir }}/application.properties
 # -Xms: heap khởi tạo - tránh GC liên tục lúc startup khi heap nhỏ
 # -Xmx: heap tối đa - tránh OOM kill từ OS
@@ -95,8 +95,8 @@ StandardOutput=journal
 StandardError=journal
 # stderr → systemd journal
 
-SyslogIdentifier=vitapay-api
-# Tag trong journal: journalctl -u vitapay-api ATAU journalctl -t vitapay-api
+SyslogIdentifier=Seansea-api
+# Tag trong journal: journalctl -u Seansea-api ATAU journalctl -t Seansea-api
 
 [Install]
 WantedBy=multi-user.target

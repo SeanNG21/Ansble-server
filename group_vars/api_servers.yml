@@ -12,18 +12,18 @@ java_opts: >-
   -XX:+UseG1GC
   -XX:MaxGCPauseMillis=200
   -XX:+HeapDumpOnOutOfMemoryError
-  -XX:HeapDumpPath=/var/log/vitapay
+  -XX:HeapDumpPath=/var/log/Seansea
 # UseG1GC               : Dùng Garbage Collector G1 - cân bằng throughput và latency tốt
 # MaxGCPauseMillis=200  : GC pause tối đa 200ms - giảm latency đột ngột
 # HeapDumpOnOutOfMemoryError: Tự dump heap khi OOM - dễ debug memory leak
 # HeapDumpPath          : Thư mục lưu heap dump file
 
 # ── Application Settings ──────────────────────────────────────
-app_user:             vitapay          # System user chạy process Java - tách biệt với root
-app_group:            vitapay          # Group của app user
-app_dir:              /opt/vitapay     # Thư mục chứa JAR file và releases
-app_log_dir:          /var/log/vitapay # Thư mục log ứng dụng
-app_config_dir:       /etc/vitapay     # Thư mục chứa application.properties
+app_user:             Seansea          # System user chạy process Java - tách biệt với root
+app_group:            Seansea          # Group của app user
+app_dir:              /opt/Seansea     # Thư mục chứa JAR file và releases
+app_log_dir:          /var/log/Seansea # Thư mục log ứng dụng
+app_config_dir:       /etc/Seansea     # Thư mục chứa application.properties
 app_port:             8080             # Port Spring Boot lắng nghe
 app_management_port:  8081             # Port Spring Actuator: /health, /metrics, /info
 
@@ -31,7 +31,7 @@ app_management_port:  8081             # Port Spring Actuator: /health, /metrics
 php_version: "7.4"        # PHP 7.4 từ PPA ondrej/php - EOL nhưng vẫn dùng cho legacy code
 php_fpm_port: 9000        # Port PHP-FPM lắng nghe kết nối từ Nginx
 
-php_packages:             # Extensions cần thiết cho Vitapay
+php_packages:             # Extensions cần thiết cho Seansea
   - php7.4                # PHP 7.4 binary chính
   - php7.4-cli            # PHP chạy từ command line (scripts, artisan)
   - php7.4-fpm            # FastCGI Process Manager - xử lý request từ Nginx

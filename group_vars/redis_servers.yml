@@ -33,7 +33,7 @@ redis_appendfsync: everysec  # fsync mỗi giây - cân bằng giữa an toàn v
 # Các giá trị: always (an toàn nhất/chậm nhất), everysec (khuyến nghị), no (nhanh nhất/ít an toàn)
 
 # ── Sentinel Configuration ────────────────────────────────────
-redis_sentinel_master_name: vitapay_master  # Tên logical của master - client dùng tên này để tìm master
+redis_sentinel_master_name: Seansea_master  # Tên logical của master - client dùng tên này để tìm master
 redis_sentinel_master_host: 10.10.5.11      # IP master hiện tại - Sentinel sẽ cập nhật khi failover
 redis_sentinel_quorum:      2               # Số Sentinel đồng ý thì mới thực hiện failover (quá bán = 2/3)
 redis_sentinel_down_after_ms: 5000          # Coi master là down sau 5000ms không phản hồi

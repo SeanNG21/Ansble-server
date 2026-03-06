@@ -13,7 +13,7 @@ mariadb_log_dir:      /var/log/mysql       # Thư mục chứa error.log, slow.l
 mariadb_pid_file:     /run/mysqld/mysqld.pid  # File chứa PID của mysqld process
 
 # ── Galera Cluster Settings ───────────────────────────────────
-galera_cluster_name: vitapay_galera_cluster  # Tên cluster - phải giống nhau trên tất cả nodes
+galera_cluster_name: Seansea_galera_cluster  # Tên cluster - phải giống nhau trên tất cả nodes
 galera_cluster_nodes:                        # Danh sách IP tất cả nodes - dùng cho wsrep_cluster_address
   - 10.10.3.11                               # db1 - node đầu tiên (bootstrap)
   - 10.10.3.12                               # db2
@@ -27,26 +27,26 @@ mariadb_root_password: "{{ vault_mariadb_root_password }}"  # Root password - ch
 
 # ── Databases cần tạo ─────────────────────────────────────────
 mariadb_databases:
-  - name: vitapay_core       # DB chính chứa transaction, account, core business
+  - name: Seansea_core       # DB chính chứa transaction, account, core business
     collation: utf8mb4_unicode_ci  # Collation hỗ trợ emoji, ký tự đặc biệt
     encoding: utf8mb4              # UTF-8 4 bytes - hỗ trợ đầy đủ Unicode
-  - name: vitapay_portal     # DB cho portal web (user interface)
+  - name: Seansea_portal     # DB cho portal web (user interface)
     collation: utf8mb4_unicode_ci
     encoding: utf8mb4
-  - name: vitapay_batch      # DB cho batch jobs (xử lý hàng loạt)
+  - name: Seansea_batch      # DB cho batch jobs (xử lý hàng loạt)
     collation: utf8mb4_unicode_ci
     encoding: utf8mb4
 
 # ── Database Users ────────────────────────────────────────────
 mariadb_users:
-  - name: vitapay_app        # User cho application server kết nối
+  - name: Seansea_app        # User cho application server kết nối
     host: "10.10.%"          # Chỉ cho phép từ subnet 10.10.x.x (internal)
     password: "{{ vault_mariadb_app_password }}"
-    priv: "vitapay_core.*:ALL/vitapay_portal.*:ALL/vitapay_batch.*:ALL"  # Full quyền 3 DB
-  - name: vitapay_readonly   # User chỉ đọc - dùng cho reporting, analytics
+    priv: "Seansea_core.*:ALL/Seansea_portal.*:ALL/Seansea_batch.*:ALL"  # Full quyền 3 DB
+  - name: Seansea_readonly   # User chỉ đọc - dùng cho reporting, analytics
     host: "10.10.%"
     password: "{{ vault_mariadb_readonly_password }}"
-    priv: "vitapay_core.*:SELECT/vitapay_portal.*:SELECT/vitapay_batch.*:SELECT"
+    priv: "Seansea_core.*:SELECT/Seansea_portal.*:SELECT/Seansea_batch.*:SELECT"
   - name: sstuser             # User đặc biệt cho Galera SST - đồng bộ node mới
     host: "localhost"          # Chỉ từ localhost - SST chạy trên cùng máy
     password: "{{ vault_galera_sst_password }}"

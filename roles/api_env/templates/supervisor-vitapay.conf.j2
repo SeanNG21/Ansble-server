@@ -1,16 +1,16 @@
 ; ============================================================
-; Supervisor Configuration - Vitapay API & Worker
+; Supervisor Configuration - Seansea API & Worker
 ; Managed by Ansible - KHÔNG sửa tay
 ; Supervisor quản lý process, auto-restart khi crash
 ; ============================================================
 
-[program:vitapay-api]
+[program:Seansea-api]
 ; ── Command ───────────────────────────────────────────────────
 command=/usr/bin/java
     -Xms{{ java_heap_min }}
     -Xmx{{ java_heap_max }}
     {{ java_opts }}
-    -jar {{ app_dir }}/current/vitapay-api.jar
+    -jar {{ app_dir }}/current/Seansea-api.jar
     --server.port={{ app_port }}
     --spring.config.location={{ app_config_dir }}/application.properties
 ; Java command chạy Spring Boot JAR file
@@ -23,7 +23,7 @@ directory={{ app_dir }}/current
 ; Working directory khi chạy command - relative path resolve từ đây
 
 user={{ app_user }}
-; Chạy process với user vitapay - không chạy root
+; Chạy process với user Seansea - không chạy root
 
 ; ── Auto Start & Restart ─────────────────────────────────────
 autostart=true
@@ -52,10 +52,10 @@ stopasgroup=true
 ; Gửi stop signal tới toàn bộ process group
 
 ; ── Logging ───────────────────────────────────────────────────
-stderr_logfile={{ app_log_dir }}/supervisor-vitapay-err.log
+stderr_logfile={{ app_log_dir }}/supervisor-Seansea-err.log
 ; Log stderr của Java process (error output, stack traces)
 
-stdout_logfile={{ app_log_dir }}/supervisor-vitapay.log
+stdout_logfile={{ app_log_dir }}/supervisor-Seansea.log
 ; Log stdout của Java process (thường ít dùng, Spring dùng logback/log4j2)
 
 stderr_logfile_maxbytes=50MB
@@ -80,12 +80,12 @@ environment=
 ; SPRING_PROFILES_ACTIVE: profile Spring Boot (prod/staging)
 
 
-[program:vitapay-worker]
+[program:Seansea-worker]
 ; ── Batch/Queue Worker ────────────────────────────────────────
 command=/usr/bin/java
     -Xms256m
     -Xmx1g
-    -jar {{ app_dir }}/current/vitapay-worker.jar
+    -jar {{ app_dir }}/current/Seansea-worker.jar
     --spring.config.location={{ app_config_dir }}/application.properties
 ; Worker process riêng biệt với API - xử lý Kafka consumer, batch jobs
 ; Heap nhỏ hơn API: -Xmx1g (worker ít load hơn, ít concurrent hơn)
@@ -118,9 +118,9 @@ environment=
     APP_ENV="{{ env }}"
 
 
-[group:vitapay]
-programs=vitapay-api,vitapay-worker
+[group:Seansea]
+programs=Seansea-api,Seansea-worker
 ; Group 2 program lại để quản lý cùng lúc:
-; supervisorctl start vitapay:*    → start cả 2
-; supervisorctl restart vitapay:*  → restart cả 2
-; supervisorctl status vitapay:*   → xem status cả 2
+; supervisorctl start Seansea:*    → start cả 2
+; supervisorctl restart Seansea:*  → restart cả 2
+; supervisorctl status Seansea:*   → xem status cả 2

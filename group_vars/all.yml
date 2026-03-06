@@ -5,7 +5,7 @@
 
 # ── Môi trường ───────────────────────────────────────────────
 env: prod           # Môi trường hiện tại: prod | staging | dev
-project: vitapay    # Tên project, dùng trong log, tag, naming
+project: Seansea    # Tên project, dùng trong log, tag, naming
 
 # ── Timezone & NTP ───────────────────────────────────────────
 timezone: Asia/Ho_Chi_Minh  # Múi giờ hệ thống - quan trọng cho log, cron, DB timestamp
@@ -131,7 +131,7 @@ limits_settings:
   - { domain: "*", limit_type: hard, limit_item: memlock,  value: unlimited }  # Bộ nhớ lock (hard)
 
 # ── Admin Users - tạo trên TẤT CẢ servers ────────────────────
-# Password mặc định: Vitapay@2024! (hash SHA-512 trong vault.yml)
+# Password mặc định: Seansea@2024! (hash SHA-512 trong vault.yml)
 # SAU DEPLOY ĐẦU: đổi password bằng "make rotate-passwords"
 admin_users:
   - username:      ansible
@@ -142,7 +142,7 @@ admin_users:
     password_hash: ""                   # Không đặt password - chỉ dùng SSH key
     sudo_nopasswd: true                 # NOPASSWD: ansible chạy task không bị hỏi password sudo
     ssh_keys:
-      - "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC... ansible@vitapay-setup1"
+      - "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC... ansible@Seansea-setup1"
 
   - username:      hungnv
     comment:       "Nguyen Van Hung - DevOps Engineer"
@@ -163,7 +163,7 @@ admin_users:
     ssh_keys:      []
 
   - username:      hieudd
-    comment:       "Dinh Duc Hieu - DevOps Engineer"
+    comment:       "Dao Duc Hieu - DevOps Engineer"
     groups:        ["sudo"]
     shell:         /bin/bash
     create_home:   true

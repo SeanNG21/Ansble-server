@@ -55,7 +55,7 @@
     job: >
       clamscan -r /home /opt /var/www --log=/var/log/clamav/daily-scan.log
       --infected --quiet 2>&1 | mail -s "ClamAV Scan Report - {{ inventory_hostname }}"
-      ops@vitapay.vn || true
+      ops@Seansea.vn || true
     user: root
     state: present
 

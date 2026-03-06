@@ -1,5 +1,5 @@
 # ============================================================
-# Nginx Virtual Host - Vitapay API Server
+# Nginx Virtual Host - Seansea API Server
 # Managed by Ansible - KHÔNG sửa tay
 # ============================================================
 
@@ -25,13 +25,13 @@ server {
     # http2: giao thức nhanh hơn HTTP/1.1, multiplexing, header compression
 
     server_name _;
-    # Bắt tất cả domain - thay bằng domain thật khi có: api.vitapay.vn
+    # Bắt tất cả domain - thay bằng domain thật khi có: api.Seansea.vn
 
     # ── SSL/TLS Certificate ───────────────────────────────────
-    ssl_certificate     /etc/ssl/vitapay/fullchain.pem;
+    ssl_certificate     /etc/ssl/Seansea/fullchain.pem;
     # File chứa cert + intermediate chain - cần có đủ chain để client verify
 
-    ssl_certificate_key /etc/ssl/vitapay/privkey.pem;
+    ssl_certificate_key /etc/ssl/Seansea/privkey.pem;
     # Private key tương ứng với certificate - bảo vệ file này, chmod 600
 
     ssl_session_cache   shared:SSL:10m;

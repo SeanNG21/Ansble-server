@@ -52,16 +52,16 @@
         name: ansible
         generate_ssh_key: true
         ssh_key_bits: 4096
-        ssh_key_file: /home/ansible/.ssh/vitapay_ansible_rsa
+        ssh_key_file: /home/ansible/.ssh/Seansea_ansible_rsa
         ssh_key_type: rsa
-        ssh_key_comment: "ansible@vitapay"
+        ssh_key_comment: "ansible@Seansea"
 
     - name: Configure known_hosts for all managed servers
       ansible.builtin.known_hosts:
         path: /home/ansible/.ssh/known_hosts
         name: "{{ hostvars[item]['ansible_host'] }}"
         key: "{{ lookup('pipe', 'ssh-keyscan -t rsa ' + hostvars[item]['ansible_host']) }}"
-      loop: "{{ groups['all_vitapay'] }}"
+      loop: "{{ groups['all_Seansea'] }}"
       when: hostvars[item]['ansible_host'] is defined
       ignore_errors: true
 
@@ -70,13 +70,13 @@
         path: /etc/hosts
         line: "{{ hostvars[item]['ansible_host'] }}  {{ item }}"
         state: present
-      loop: "{{ groups['all_vitapay'] }}"
+      loop: "{{ groups['all_Seansea'] }}"
       when: hostvars[item]['ansible_host'] is defined
 
     - name: Clone infra ansible repo
       ansible.builtin.git:
-        repo: "git@github.com:vitapay/vitapay-infra-ansible.git"
-        dest: /opt/ansible-workspace/vitapay-infra-ansible
+        repo: "git@github.com:Seansea/Seansea-infra-ansible.git"
+        dest: /opt/ansible-workspace/Seansea-infra-ansible
         version: main
         accept_hostkey: true
       become_user: ansible
@@ -84,10 +84,10 @@
 
     - name: Create cron for ansible pull (GitOps mode)
       ansible.builtin.cron:
-        name: "ansible-pull vitapay"
+        name: "ansible-pull Seansea"
         minute: "*/30"
         job: >
-          cd /opt/ansible-workspace/vitapay-infra-ansible &&
+          cd /opt/ansible-workspace/Seansea-infra-ansible &&
           git pull origin main >>
           /var/log/ansible/ansible-pull.log 2>&1
         user: ansible

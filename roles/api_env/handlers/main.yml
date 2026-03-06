@@ -34,9 +34,9 @@
     name: keepalived
     state: restarted
 
-- name: Restart Vitapay API
+- name: Restart Seansea API
   ansible.builtin.supervisorctl:
-    name: vitapay
+    name: Seansea
     state: restarted
   ignore_errors: true
 

@@ -126,15 +126,15 @@
   notify: Restart SSH
 
 # ── Service account ──────────────────────────────────────────
-- name: Create vitapay application service user
+- name: Create Seansea application service user
   ansible.builtin.user:
-    name: vitapay
+    name: Seansea
     groups: []
     shell: /bin/false
     create_home: false
     system: true
     state: present
-    comment: "Vitapay Application Service User"
+    comment: "Seansea Application Service User"
 
 # ── Verify ───────────────────────────────────────────────────
 - name: Verify all admin users exist and are in sudo group

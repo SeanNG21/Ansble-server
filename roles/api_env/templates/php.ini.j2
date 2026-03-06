@@ -1,5 +1,5 @@
 ; ============================================================
-; PHP {{ php_version }} Configuration - Vitapay Production
+; PHP {{ php_version }} Configuration - Seansea Production
 ; Managed by Ansible - KHÔNG sửa tay
 ; ============================================================
 
@@ -164,7 +164,7 @@ opcache.interned_strings_buffer = 8
 
 opcache.max_accelerated_files = 10000
 ; Số file PHP tối đa được cache - đặt >= số file PHP trong project
-; Kiểm tra: find /opt/vitapay -name "*.php" | wc -l
+; Kiểm tra: find /opt/Seansea -name "*.php" | wc -l
 
 opcache.revalidate_freq = 2
 ; Kiểm tra file PHP thay đổi mỗi 2 giây - 0 = không kiểm tra (production)

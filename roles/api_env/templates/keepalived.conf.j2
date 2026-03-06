@@ -40,7 +40,7 @@ vrrp_script check_nginx {
     # Cần 2 lần check liên tiếp SUCCESS để coi Nginx là up lại
 }
 
-vrrp_instance VITAPAY_API {
+vrrp_instance Seansea_API {
     state {% if node_id is defined and node_id == 1 %}MASTER{% else %}BACKUP{% endif %}
 
     # MASTER: node này nhận VIP khi khởi động (sẽ preempt BACKUP)

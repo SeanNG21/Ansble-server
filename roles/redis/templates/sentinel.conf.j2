@@ -1,5 +1,5 @@
 # ============================================================
-# Redis Sentinel Configuration - Vitapay Production
+# Redis Sentinel Configuration - Seansea Production
 # Sentinel monitor master và tự động failover khi master down
 # Host: {{ inventory_hostname }}
 # Managed by Ansible - KHÔNG sửa tay (Sentinel tự ghi lại khi failover)
@@ -26,7 +26,7 @@ logfile {{ redis_log_dir }}/sentinel.log
 # ── Monitor Master ────────────────────────────────────────────
 sentinel monitor {{ redis_sentinel_master_name }} {{ redis_sentinel_master_host }} {{ redis_port }} {{ redis_sentinel_quorum }}
 # sentinel monitor <tên_master> <ip_master> <port> <quorum>
-# tên_master    : "vitapay_master" - tên logical, client dùng để tìm master
+# tên_master    : "Seansea_master" - tên logical, client dùng để tìm master
 # ip_master     : IP master hiện tại - Sentinel tự cập nhật khi failover
 # quorum        : {{ redis_sentinel_quorum }} - số Sentinel phải đồng ý master là down để trigger failover
 #                 3 Sentinel → quorum=2: quá bán đồng ý → tránh split-brain
@@ -60,10 +60,10 @@ sentinel announce-port {{ redis_sentinel_port }}
 # Port Sentinel báo ra ngoài
 
 # ── Notifications ─────────────────────────────────────────────
-# sentinel notification-script vitapay_master /etc/redis/notify.sh
+# sentinel notification-script Seansea_master /etc/redis/notify.sh
 # Script chạy khi có sự kiện quan trọng: -sdown, +failover-triggered...
 # Dùng để gửi alert Slack, email, PagerDuty
 
-# sentinel client-reconfig-script vitapay_master /etc/redis/reconfig.sh
+# sentinel client-reconfig-script Seansea_master /etc/redis/reconfig.sh
 # Script chạy sau khi failover hoàn tất
 # Dùng để cập nhật config application, load balancer

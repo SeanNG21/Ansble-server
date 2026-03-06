@@ -1,11 +1,11 @@
-# Vitapay Infrastructure Ansible
+# Seansea Infrastructure Ansible
 
-Ansible project để tự động hóa việc cấu hình và triển khai toàn bộ hạ tầng HCI Vitapay.
+Ansible project để tự động hóa việc cấu hình và triển khai toàn bộ hạ tầng HCI Seansea.
 
 ## Kiến trúc tổng quan
 
 ```
-vitapay-infra-ansible/
+Seansea-infra-ansible/
 ├── inventories/
 │   ├── prod/hosts          # Inventory Production
 │   └── staging/hosts       # Inventory Staging
@@ -67,10 +67,10 @@ apt install ansible python3-pip
 pip3 install PyMySQL redis kazoo boto3
 
 # Tạo SSH key
-ssh-keygen -t rsa -b 4096 -f ~/.ssh/vitapay_ansible_rsa
+ssh-keygen -t rsa -b 4096 -f ~/.ssh/Seansea_ansible_rsa
 
 # Copy key sang tất cả managed nodes
-ssh-copy-id -i ~/.ssh/vitapay_ansible_rsa ansible@<host>
+ssh-copy-id -i ~/.ssh/Seansea_ansible_rsa ansible@<host>
 ```
 
 ### Managed Nodes
@@ -163,14 +163,14 @@ make vault-edit
 ### Kafka Cluster (3 nodes)
 - Version 3.6.1
 - Replication factor: 3, Min ISR: 2
-- Topics: vitapay.transactions, notifications, audit, batch.jobs
+- Topics: Seansea.transactions, notifications, audit, batch.jobs
 - JMX monitoring enabled
 
 ### MariaDB Galera Cluster (3 nodes)
 - MariaDB 10.11 + Galera 4
 - SST via mariabackup
 - InnoDB performance tuning
-- Databases: vitapay_core, vitapay_portal, vitapay_batch
+- Databases: Seansea_core, Seansea_portal, Seansea_batch
 
 ### Redis (1 Master + 2 Replica + 3 Sentinel)
 - Redis 7.2
@@ -212,4 +212,4 @@ curl -u admin:password http://10.10.5.21:8404/stats
 
 ## License
 
-Internal - Vitapay Infrastructure Team
+Internal - Seansea Infrastructure Team

@@ -1,13 +1,13 @@
 ; ============================================================
-; PHP-FPM Pool Configuration - Vitapay
-; File: /etc/php/{{ php_version }}/fpm/pool.d/vitapay.conf
+; PHP-FPM Pool Configuration - Seansea
+; File: /etc/php/{{ php_version }}/fpm/pool.d/Seansea.conf
 ; Managed by Ansible - KHÔNG sửa tay
 ; ============================================================
 
-[vitapay]
+[Seansea]
 ; ── Process User ──────────────────────────────────────────────
 user  = {{ app_user }}
-; PHP-FPM worker chạy với user vitapay - cùng quyền với app files
+; PHP-FPM worker chạy với user Seansea - cùng quyền với app files
 
 group = {{ app_group }}
 ; Group của app user
@@ -16,7 +16,7 @@ group = {{ app_group }}
 listen = 127.0.0.1:{{ php_fpm_port }}
 ; PHP-FPM lắng nghe TCP trên localhost:9000
 ; Nginx kết nối fastcgi_pass vào địa chỉ này
-; Alternative: listen = /run/php/php7.4-vitapay.sock (Unix socket - nhanh hơn)
+; Alternative: listen = /run/php/php7.4-Seansea.sock (Unix socket - nhanh hơn)
 
 listen.allowed_clients = 127.0.0.1
 ; Chỉ cho phép Nginx từ localhost kết nối vào PHP-FPM

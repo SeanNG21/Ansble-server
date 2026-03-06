@@ -9,7 +9,7 @@
     value: "{{ item.value }}"
     state: present
     reload: true
-    sysctl_file: /etc/sysctl.d/99-vitapay.conf
+    sysctl_file: /etc/sysctl.d/99-Seansea.conf
   loop: "{{ sysctl_settings | dict2items }}"
   notify: Apply sysctl
 
@@ -37,10 +37,10 @@
     dest: /etc/security/limits.conf
     mode: "0644"
 
-- name: Add limits.d file for vitapay
+- name: Add limits.d file for Seansea
   ansible.builtin.template:
-    src: vitapay-limits.conf.j2
-    dest: /etc/security/limits.d/99-vitapay.conf
+    src: Seansea-limits.conf.j2
+    dest: /etc/security/limits.d/99-Seansea.conf
     mode: "0644"
 
 - name: Enable pam_limits in /etc/pam.d/common-session

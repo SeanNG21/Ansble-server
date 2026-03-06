@@ -1,5 +1,5 @@
 # ============================================================
-# Logrotate Configuration - Vitapay API Logs
+# Logrotate Configuration - Seansea API Logs
 # Managed by Ansible - KHÔNG sửa tay
 # ============================================================
 
@@ -26,8 +26,8 @@
     # Không xoay vòng nếu file log rỗng - tránh tạo file .gz rỗng
 
     dateext
-    # Thêm ngày vào tên file backup: vitapay-api.log-20240115.gz
-    # Dễ nhận biết hơn số thứ tự: vitapay-api.log.1.gz
+    # Thêm ngày vào tên file backup: Seansea-api.log-20240115.gz
+    # Dễ nhận biết hơn số thứ tự: Seansea-api.log.1.gz
 
     dateformat -%Y%m%d
     # Format ngày trong tên file: -20240115
@@ -49,7 +49,7 @@
         # || true: không fail nếu lệnh kill lỗi
 
         if [ -f /var/run/supervisord.pid ]; then
-            supervisorctl signal USR2 vitapay:vitapay-api 2>/dev/null || true
+            supervisorctl signal USR2 Seansea:Seansea-api 2>/dev/null || true
         fi
         # USR2: Supervisor gửi signal cho Java process để reopen log
         # (nếu ứng dụng handle USR2 cho log rotation)

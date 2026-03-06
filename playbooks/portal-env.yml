@@ -37,21 +37,21 @@
         group: "{{ app_group }}"
         mode: "0755"
       loop:
-        - /opt/vitapay-portal
-        - /var/log/vitapay-portal
-        - /etc/vitapay-portal
+        - /opt/Seansea-portal
+        - /var/log/Seansea-portal
+        - /etc/Seansea-portal
 
     - name: Configure Nginx for portal
       ansible.builtin.template:
         src: "{{ playbook_dir }}/../roles/api_env/templates/nginx-portal.conf.j2"
-        dest: /etc/nginx/sites-available/vitapay-portal
+        dest: /etc/nginx/sites-available/Seansea-portal
         mode: "0644"
       notify: Reload Nginx
 
     - name: Enable Nginx portal site
       ansible.builtin.file:
-        src: /etc/nginx/sites-available/vitapay-portal
-        dest: /etc/nginx/sites-enabled/vitapay-portal
+        src: /etc/nginx/sites-available/Seansea-portal
+        dest: /etc/nginx/sites-enabled/Seansea-portal
         state: link
       notify: Reload Nginx
 

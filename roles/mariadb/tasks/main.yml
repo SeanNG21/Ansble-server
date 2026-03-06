@@ -42,7 +42,7 @@
 - name: Configure MariaDB server.cnf
   ansible.builtin.template:
     src: server.cnf.j2
-    dest: /etc/mysql/mariadb.conf.d/99-vitapay.cnf
+    dest: /etc/mysql/mariadb.conf.d/99-Seansea.cnf
     owner: root
     group: root
     mode: "0644"

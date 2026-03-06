@@ -112,12 +112,12 @@
     state: started
 
 # ── Application user & directories ──────────────────────────
-- name: "[API] Create vitapay app group"
+- name: "[API] Create Seansea app group"
   ansible.builtin.group:
     name: "{{ app_group }}"
     state: present
 
-- name: "[API] Create vitapay app user"
+- name: "[API] Create Seansea app user"
   ansible.builtin.user:
     name: "{{ app_user }}"
     group: "{{ app_group }}"
@@ -142,10 +142,10 @@
     - "{{ app_dir }}/current"
 
 # ── PHP-FPM configuration ────────────────────────────────────
-- name: "[API] Configure PHP 7.4 FPM pool for vitapay"
+- name: "[API] Configure PHP 7.4 FPM pool for Seansea"
   ansible.builtin.template:
-    src: php-fpm-vitapay.conf.j2
-    dest: "/etc/php/7.4/fpm/pool.d/vitapay.conf"
+    src: php-fpm-Seansea.conf.j2
+    dest: "/etc/php/7.4/fpm/pool.d/Seansea.conf"
     mode: "0644"
   notify: Restart PHP-FPM
 
@@ -166,14 +166,14 @@
 - name: "[API] Configure Nginx virtual host for API"
   ansible.builtin.template:
     src: nginx-api.conf.j2
-    dest: /etc/nginx/sites-available/vitapay-api
+    dest: /etc/nginx/sites-available/Seansea-api
     mode: "0644"
   notify: Reload Nginx
 
 - name: "[API] Enable Nginx API site"
   ansible.builtin.file:
-    src: /etc/nginx/sites-available/vitapay-api
-    dest: /etc/nginx/sites-enabled/vitapay-api
+    src: /etc/nginx/sites-available/Seansea-api
+    dest: /etc/nginx/sites-enabled/Seansea-api
     state: link
   notify: Reload Nginx
 
@@ -184,10 +184,10 @@
   notify: Reload Nginx
 
 # ── Supervisor configuration ─────────────────────────────────
-- name: "[API] Configure Supervisor for vitapay app"
+- name: "[API] Configure Supervisor for Seansea app"
   ansible.builtin.template:
-    src: supervisor-vitapay.conf.j2
-    dest: /etc/supervisor/conf.d/vitapay.conf
+    src: supervisor-Seansea.conf.j2
+    dest: /etc/supervisor/conf.d/Seansea.conf
     mode: "0644"
   notify: Reload Supervisor
 
@@ -217,10 +217,10 @@
   no_log: true
 
 # ── Java app systemd service ─────────────────────────────────
-- name: "[API] Deploy Vitapay API systemd service"
+- name: "[API] Deploy Seansea API systemd service"
   ansible.builtin.template:
-    src: vitapay-api.service.j2
-    dest: /etc/systemd/system/vitapay-api.service
+    src: Seansea-api.service.j2
+    dest: /etc/systemd/system/Seansea-api.service
     mode: "0644"
   notify: Reload Systemd
 
@@ -232,14 +232,14 @@
     owner: "{{ app_user }}"
     group: "{{ app_group }}"
     mode: "0640"
-  notify: Restart Vitapay API
+  notify: Restart Seansea API
   no_log: true
 
 # ── Logrotate ────────────────────────────────────────────────
 - name: "[API] Configure logrotate for API logs"
   ansible.builtin.template:
     src: logrotate-api.j2
-    dest: /etc/logrotate.d/vitapay-api
+    dest: /etc/logrotate.d/Seansea-api
     mode: "0644"
 
 # ── Version check ────────────────────────────────────────────
@@ -263,7 +263,7 @@
 - name: "[API] Print versions and service status"
   ansible.builtin.debug:
     msg:
-      - "=== Vitapay API Server Setup Complete ==="
+      - "=== Seansea API Server Setup Complete ==="
       - "Java: {{ java_ver.stderr | regex_search('version \"(.+?)\"', '\\1') | first | default('unknown') }}"
       - "PHP: {{ php_ver.stdout_lines[0] | default('unknown') }}"
       - "Services: nginx, php7.4-fpm, supervisor, redis-server, keepalived"

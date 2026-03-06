@@ -1,5 +1,5 @@
 # ============================================================
-# Redis Master Configuration - Vitapay Production
+# Redis Master Configuration - Seansea Production
 # Host: {{ inventory_hostname }} ({{ ansible_default_ipv4.address }})
 # Managed by Ansible - KHÔNG sửa tay
 # ============================================================
@@ -121,7 +121,7 @@ rename-command FLUSHDB  ""
 rename-command DEBUG    ""
 # Vô hiệu hóa DEBUG - có thể crash Redis, dùng để exploit
 
-rename-command CONFIG   "VITAPAY_CONFIG_{{ inventory_hostname | upper }}"
+rename-command CONFIG   "Seansea_CONFIG_{{ inventory_hostname | upper }}"
 # Đổi tên CONFIG thành tên bí mật - tránh thay đổi config không phép
 # Ansible vẫn có thể dùng nếu biết tên mới
 

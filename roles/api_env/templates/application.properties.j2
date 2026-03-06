@@ -1,5 +1,5 @@
 # ============================================================
-# Spring Boot Application Properties - Vitapay API
+# Spring Boot Application Properties - Seansea API
 # Managed by Ansible - KHÔNG sửa tay
 # File: {{ app_config_dir }}/application.properties
 # ============================================================
@@ -32,13 +32,13 @@ server.compression.mime-types=application/json,application/xml,text/html
 # Chỉ nén các MIME type này - không nén binary
 
 # ── Datasource (MariaDB Galera) ───────────────────────────────
-spring.datasource.url=jdbc:mariadb:sequential://{{ galera_cluster_nodes | join(',') }}/vitapay_core?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8&rewriteBatchedStatements=true
+spring.datasource.url=jdbc:mariadb:sequential://{{ galera_cluster_nodes | join(',') }}/Seansea_core?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8&rewriteBatchedStatements=true
 # sequential://: MariaDB Connector/J thử từng node theo thứ tự
 # Kết nối node đầu (db1), nếu fail → thử db2, db3
 # Galera: mọi node đều có thể nhận write → any node is fine
 # rewriteBatchedStatements=true: gom nhiều INSERT thành 1 batch → tăng tốc bulk insert
 
-spring.datasource.username=vitapay_app
+spring.datasource.username=Seansea_app
 # User DB của application - có quyền SELECT/INSERT/UPDATE/DELETE
 
 spring.datasource.password={{ vault_mariadb_app_password }}
@@ -91,7 +91,7 @@ spring.jpa.properties.hibernate.order_updates=true
 
 # ── Redis (Sentinel mode) ─────────────────────────────────────
 spring.redis.sentinel.master={{ redis_sentinel_master_name }}
-# Tên master logical trong Sentinel = "vitapay_master"
+# Tên master logical trong Sentinel = "Seansea_master"
 # Spring tự hỏi Sentinel để tìm IP master hiện tại
 
 spring.redis.sentinel.nodes={% for node in redis_sentinel_nodes %}{{ node.host }}:{{ node.port }}{% if not loop.last %},{% endif %}{% endfor %}
@@ -133,7 +133,7 @@ spring.kafka.producer.linger-ms=5
 spring.kafka.producer.compression-type=snappy
 # Nén batch message bằng Snappy trước khi gửi - giảm bandwidth, tăng throughput
 
-spring.kafka.consumer.group-id=vitapay-api
+spring.kafka.consumer.group-id=Seansea-api
 # Consumer group ID - các instance cùng group chia nhau xử lý messages
 
 spring.kafka.consumer.auto-offset-reset=latest
@@ -177,8 +177,8 @@ management.metrics.export.prometheus.enabled=true
 logging.level.root=INFO
 # Log level mặc định: INFO - không quá chi tiết, không bỏ sót quan trọng
 
-logging.level.com.vitapay=DEBUG
-# Log DEBUG cho code của Vitapay - giúp debug issue production
+logging.level.com.Seansea=DEBUG
+# Log DEBUG cho code của Seansea - giúp debug issue production
 # Đổi sang INFO khi hệ thống ổn định
 
 logging.level.org.springframework=WARN
@@ -187,7 +187,7 @@ logging.level.org.springframework=WARN
 logging.level.org.hibernate.SQL=WARN
 # Hibernate SQL log WARN - tắt SQL logging (quá nhiều)
 
-logging.file.name={{ app_log_dir }}/vitapay-api.log
+logging.file.name={{ app_log_dir }}/Seansea-api.log
 # File log chính của application
 
 logging.file.max-size=100MB

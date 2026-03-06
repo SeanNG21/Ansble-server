@@ -1,6 +1,6 @@
 ---
 # ============================================================
-# Vitapay Infrastructure - Master Playbook
+# Seansea Infrastructure - Master Playbook
 # ============================================================
 # THỨ TỰ DEPLOY:
 #   1. migrate-ssh-port.yml  (lần đầu - chạy với port 22)
